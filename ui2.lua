@@ -13,78 +13,51 @@ local RenderStepped = RunService.RenderStepped
 local ProtectGui = protectgui or (syn and syn.protect_gui) or function() end
 
 local Skin = {
-    Id = "Orbit",
-    Width = 680,
-    Height = 500,
+    Id = "Glass",
+    Width = 610,
+    Height = 406,
     Font = "rbxasset://fonts/families/GothamSSm.json",
-    RowPadding = 12,
-    Tagline = "Your command center",
-    DefaultTheme = "Moonstone",
+    RowPadding = 9,
+    DefaultTheme = "Nightfall",
     Palettes = {
         {
-            Name = "Moonstone",
-            Accent = "B9A0FF",
-            Main = "11121B",
-            Panel = "191A28",
-            Card = "1B1D2D",
-            Input = "1D2031",
-            Line = "35384C",
-            Text = "F3F1FF",
-            Muted = "A6ABC3",
+            Name = "Nightfall",
+            Accent = "37C0FF",
+            Main = "0C1422",
+            Panel = "141824",
+            Card = "202737",
+            Input = "252D3D",
+            Line = "3C4558",
+            Text = "F3F6FB",
+            Muted = "B4B9CA",
             Light = false,
-            OnAccent = "201632",
+            OnAccent = "FFFFFF",
         },
         {
-            Name = "Ion",
-            Accent = "6BE3BE",
-            Main = "0D1718",
-            Panel = "132223",
-            Card = "172A2B",
-            Input = "1A2E30",
-            Line = "304C4C",
-            Text = "E9FFF8",
-            Muted = "9FBFBA",
+            Name = "Deep Teal",
+            Accent = "62DFC4",
+            Main = "0D1A1E",
+            Panel = "101F24",
+            Card = "1E3237",
+            Input = "253C40",
+            Line = "3D5356",
+            Text = "EEFBF8",
+            Muted = "ABD1C9",
             Light = false,
-            OnAccent = "102923",
+            OnAccent = "FFFFFF",
         },
         {
-            Name = "Cobalt",
-            Accent = "79B8FF",
-            Main = "0F1521",
-            Panel = "161F31",
-            Card = "1A263B",
-            Input = "1C2A40",
-            Line = "304662",
-            Text = "F0F6FF",
-            Muted = "A3B7D1",
+            Name = "Amethyst",
+            Accent = "BE9BFF",
+            Main = "171323",
+            Panel = "201B30",
+            Card = "2A2439",
+            Input = "342D47",
+            Line = "514359",
+            Text = "F7F3FC",
+            Muted = "CAC0DA",
             Light = false,
-            OnAccent = "12233A",
-        },
-        {
-            Name = "Solar",
-            Accent = "FFC17A",
-            Main = "1A1412",
-            Panel = "251E1A",
-            Card = "2E241E",
-            Input = "34281F",
-            Line = "514134",
-            Text = "FFF4E9",
-            Muted = "C1AC99",
-            Light = false,
-            OnAccent = "372412",
-        },
-        {
-            Name = "Rose Circuit",
-            Accent = "F3A3BE",
-            Main = "1A111B",
-            Panel = "281B2A",
-            Card = "2E2032",
-            Input = "342338",
-            Line = "50344E",
-            Text = "FFF0F8",
-            Muted = "C6A6BB",
-            Light = false,
-            OnAccent = "341B2C",
+            OnAccent = "FFFFFF",
         },
     },
 }
@@ -99,15 +72,15 @@ local function MakePalette(Spec)
         Name = Spec.Name, Light = Spec.Light == true,
         Accent = Accent, Tint = Accent, Text = Text, SubText = Muted,
         Main = Main, Panel = Panel, Card = Card, Border = Line,
-        Selected = Selected, OnAccent = Color(Spec.OnAccent or "FFFFFF"),
+        Selected = Selected, PrimaryText = Main, OnAccent = Color(Spec.OnAccent or "FFFFFF"),
         LogoPlate = Color(Spec.LogoPlate or "20242C"),
         Positive = Color(Spec.Positive or (Spec.Light and "237951" or "72D9AE")),
         DarkGlassMain = Main, DarkGlassBorder = Line,
         DarkGlassGradient = ColorSequence.new(Main, Panel),
         DarkGlassGlow = Accent, SidebarGlassGradient = ColorSequence.new(Panel), DarkGlassNoise = 1,
         TitleBarLine = Line, Tab = Text,
-        Element = Skin.Id == "Canvas" and Card or Input,
-        ElementBorder = Line, InElementBorder = Border, ElementTransparency = 0,
+        Element = Card,
+        ElementBorder = Line, InElementBorder = Border, ElementTransparency = Skin.Id == "Glass" and 0.43 or 0,
         ToggleTrack = Line, ToggleSlider = Accent, ToggleToggled = Border,
         ToggleThumb = Color3.new(1, 1, 1), TransparenToggle = 0,
         SliderRail = Line, DropdownFrame = Input, DropdownHolder = Card,
@@ -136,7 +109,7 @@ function Skin.ResolveTheme(Value)
 end
 
 local Library = {
-	Version = "2.0.0-orbit",
+	Version = "2.0.0-glass",
     Style = Skin.Id,
     ReducedMotion = false,
 
@@ -989,7 +962,7 @@ function Skin.Button(Parent, Icon, Tooltip, Callback)
         Parent = Parent, Name = Tooltip, Text = "", Size = UDim2.fromOffset(30, 30),
         BackgroundTransparency = 1, ThemeTag = { BackgroundColor3 = "Selected" },
     })
-    Skin.Round(Button, Skin.Id == "Orbit" and 9 or 15)
+    Skin.Round(Button, Skin.Id == "Glass" and 9 or 15)
     local Glyph = New("ImageLabel", {
         Parent = Button, Image = Library:GetIcon(Icon) or Icon,
         BackgroundTransparency = 1, Size = UDim2.fromOffset(16, 16),
@@ -1003,7 +976,8 @@ function Skin.Button(Parent, Icon, Tooltip, Callback)
 end
 
 function Skin.Reserve(Element, Width)
-    Element.LabelHolder.Size = UDim2.new(1, -24 - Width, 0, 0)
+    local Inset = Element.LabelHolder.Position.X.Offset
+    Element.LabelHolder.Size = UDim2.new(1, -Inset - 12 - Width, 0, 0)
     Element.TitleLabel.Size = UDim2.new(1, 0, 0, 18)
     Element.DescLabel.Size = UDim2.new(1, 0, 0, 16)
 end
@@ -1011,7 +985,7 @@ end
 function Skin.Accessory(Element, Accessory, Width, CanStack)
     local Padding = Element.LabelHolder:FindFirstChildOfClass("UIPadding")
     local function Layout()
-        local Stacked = CanStack and Element.Frame.AbsoluteSize.X < 440
+        local Stacked = CanStack and (Skin.Id == "Deck" or Element.Frame.AbsoluteSize.X < 325)
         Skin.Reserve(Element, Stacked and 0 or Width + 12)
         Accessory.AnchorPoint = Vector2.new(1, Stacked and 1 or 0.5)
         Accessory.Position = Stacked and UDim2.new(1, -12, 1, -12) or UDim2.new(1, -12, 0.5, 0)
@@ -1020,6 +994,33 @@ function Skin.Accessory(Element, Accessory, Width, CanStack)
     end
     AddSignal(Element.Frame:GetPropertyChangedSignal("AbsoluteSize"), Layout)
     Layout()
+end
+
+function Skin.StyleControl(Element, Kind, Config)
+    if Skin.Id == "Glass" then
+        local Symbols = { Button = "arrow-right", Toggle = "zap", Dropdown = "list", Slider = "sliders-horizontal",
+            Input = "type", Keybind = "keyboard", Colorpicker = "palette", Paragraph = "file-text" }
+        local Key = Config.Icon
+        local Image = type(Key) == "number" and "rbxassetid://" .. Key
+            or type(Key) == "string" and (Library:GetIcon(Key) or (Key:match("^rbxasset") and Key))
+            or Library:GetIcon(Symbols[Kind]) or Components.Assets.Max
+        local Plate = New("Frame", { Name = "ControlIcon", Parent = Element.Frame,
+            AnchorPoint = Vector2.new(0,0.5), Position = UDim2.new(0,9,0.5,0), Size = UDim2.fromOffset(28,28),
+            ZIndex = 2, BackgroundTransparency = 0.48, ThemeTag = { BackgroundColor3 = "InElementBorder" } })
+        Skin.Round(Plate,6)
+        New("ImageLabel", { Parent = Plate, Image = Image, BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(7,7), Size = UDim2.fromOffset(14,14), ThemeTag = { ImageColor3 = "SubText" } })
+        Element.LabelHolder.Position = UDim2.fromOffset(46,0)
+        Skin.Reserve(Element, Kind == "Button" and 27 or 0)
+    elseif Kind == "Button" then
+        Element.Frame:SetAttribute("PairAction", Config.FullWidth ~= true)
+        local Primary = Config.Primary == true
+        Creator.AddThemeObject(Element.Frame, { BackgroundColor3 = Primary and "Accent" or "Input" })
+        Creator.AddThemeObject(Element.TitleLabel, { TextColor3 = Primary and "PrimaryText" or "Text" })
+        Element.TitleLabel.TextXAlignment = Enum.TextXAlignment.Center
+        Skin.Reserve(Element, 20)
+        Element.Border.Transparency = Primary and 0.85 or 0.08
+    end
 end
 
 function Skin.ClosePopovers()
@@ -1053,10 +1054,10 @@ end
 
 local Glass = {
     Radius = {
-        Window = Skin.Id == "Canvas" and 24 or 20,
-        Card = Skin.Id == "Canvas" and 18 or 12,
-        Element = Skin.Id == "Canvas" and 10 or 12,
-        Control = Skin.Id == "Canvas" and 10 or 8,
+        Window = Skin.Id == "Deck" and 16 or 11,
+        Card = Skin.Id == "Deck" and 12 or 8,
+        Element = Skin.Id == "Deck" and 9 or 7,
+        Control = Skin.Id == "Deck" and 10 or 8,
         Chip = 6,
         Pill = 999,
     },
@@ -1133,7 +1134,7 @@ Components.Element = function(Title, Desc, Parent, Hover, Options)
 		FontFace = Font.new(Skin.Font, Enum.FontWeight.Medium, Enum.FontStyle.Normal),
 		Text = Title,
 		TextColor3 = Color3.fromRGB(240, 240, 240),
-		TextSize = 14,
+		TextSize = 13,
         TextWrapped = true,
         AutomaticSize = Enum.AutomaticSize.Y,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1230,12 +1231,7 @@ Components.Element = function(Title, Desc, Parent, Hover, Options)
 
 	RememberHome(Element.Frame, Parent, ElementOrder)
     Element.Frame:SetAttribute("DwacControl", true)
-    if Skin.Id == "Canvas" then
-        Element.Border.Transparency = 1
-        New("Frame", { Parent = Element.Frame, Name = "RowDivider", BackgroundTransparency = 0.5,
-            Position = UDim2.new(0, 12, 1, -1), Size = UDim2.new(1, -24, 0, 1),
-            ThemeTag = { BackgroundColor3 = "Border" } })
-    end
+    Element.Border.Transparency = Skin.Id == "Glass" and 1 or 0.45
 
 	function Element:SetTitle(Set)
 		Element.TitleLabel.Text = tostring(Set or "")
@@ -1329,76 +1325,99 @@ end
 
 Components.Section = function(Title, Parent)
     local Spec = type(Title) == "table" and Title or { Title = Title }
+    local Deck = Skin.Id == "Deck"
+    local HeaderHeight = Deck and 36 or 23
+    local Inset = Deck and 13 or 0
     local Section = { Collapsed = false }
-    local IsCanvas = Skin.Id == "Canvas"
-    Section.Root = New("Frame", {
-        Parent = Parent, Name = "Section", Size = UDim2.new(1, -8, 0, 52),
-        BackgroundTransparency = IsCanvas and 0 or 1,
-        LayoutOrder = NextLayoutOrder(), ThemeTag = { BackgroundColor3 = "Card" },
-    })
+    Section.Root = New("Frame", { Parent = Parent, Name = "Section", Size = UDim2.new(1,0,0,HeaderHeight),
+        LayoutOrder = NextLayoutOrder(), BackgroundTransparency = Deck and 0 or 1, ThemeTag = { BackgroundColor3 = "Panel" } })
     Section.Root:SetAttribute("DwacSection", true)
-    Skin.Round(Section.Root, IsCanvas and 18 or 12)
-    if IsCanvas then Skin.Stroke(Section.Root, "Border", 0.18) end
-    local Inset = IsCanvas and 16 or 2
-    local Header = New("TextButton", {
-        Parent = Section.Root, Name = "SectionHeader", Text = "",
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(Inset, 0),
-        Size = UDim2.new(1, -Inset * 2, 0, IsCanvas and 52 or 40),
-    })
-    Section.TitleLabel = Skin.Text(Header, tostring(Spec.Title or "Section"), IsCanvas and 16 or 14,
-        IsCanvas and "Text" or "SubText", Enum.FontWeight.SemiBold)
-    Section.TitleLabel.Position = UDim2.fromOffset(IsCanvas and 0 or 14, 0)
-    Section.TitleLabel.Size = UDim2.new(1, -64, 1, 0)
-    local Mark = New("Frame", {
-        Parent = Header, Position = UDim2.new(0, 0, 0.5, -3), Size = UDim2.fromOffset(6, 6),
-        Visible = not IsCanvas, ThemeTag = { BackgroundColor3 = "Accent" },
-    })
-    Skin.Round(Mark, 3)
-    local Count = Skin.Text(Header, "0", 11, "SubText")
-    Count.TextXAlignment = Enum.TextXAlignment.Right
-    Count.Position, Count.Size = UDim2.new(1, -54, 0, 0), UDim2.fromOffset(24, IsCanvas and 52 or 40)
-    Section.Chevron = New("ImageLabel", {
-        Parent = Header, Image = Components.Assets.Min, Size = UDim2.fromOffset(12, 12),
-        Position = UDim2.new(1, -16, 0.5, -6), BackgroundTransparency = 1,
-        Visible = not IsCanvas or Spec.Collapsible == true, ThemeTag = { ImageColor3 = "SubText" },
-    })
-    Section.Layout = New("UIListLayout", {
-        Padding = UDim.new(0, IsCanvas and 2 or 8), SortOrder = Enum.SortOrder.LayoutOrder,
-    })
-    Section.Container = New("Frame", {
-        Parent = Section.Root, Name = "SectionBody", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(IsCanvas and 8 or 0, IsCanvas and 48 or 40),
-        Size = UDim2.new(1, IsCanvas and -16 or 0, 0, 0),
-    }, { Section.Layout })
-    function Section:Refresh()
-        local Height = Section.Layout.AbsoluteContentSize.Y
-        Section.Container.Size = UDim2.new(1, IsCanvas and -16 or 0, 0, Height)
-        Section.Root.Size = UDim2.new(Section.Root.Size.X.Scale, Section.Root.Size.X.Offset, 0,
-            Section.Collapsed and (IsCanvas and 52 or 40) or (Height + (IsCanvas and 60 or 44)))
-        local Total = 0
-        for _, Child in ipairs(Section.Container:GetChildren()) do
-            if Child:IsA("GuiObject") and Child.Visible then Total += 1 end
-        end
-        Count.Text = string.format("%02d", Total)
+    if Deck then Skin.Round(Section.Root,12) Skin.Stroke(Section.Root,"Border",0.25) end
+    local Header = New("TextButton", { Parent = Section.Root, Text = "", Name = "SectionHeader",
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(Inset,0), Size = UDim2.new(1,-2*Inset,0,HeaderHeight) })
+    Section.TitleLabel = Skin.Text(Header, "", Deck and 13 or 10, Deck and "Text" or "SubText", Enum.FontWeight.SemiBold)
+    Section.TitleLabel.Position, Section.TitleLabel.Size = UDim2.fromOffset(Deck and 0 or 7,0), UDim2.new(1,-10,1,0)
+    if Deck then
+        New("Frame", { Parent = Header, Position = UDim2.new(0,0,1,-5), Size = UDim2.new(1,0,0,1),
+            BackgroundTransparency = 0.4, ThemeTag = { BackgroundColor3 = "Border" } })
     end
-    function Section:SetCollapsed(Value)
-        Section.Collapsed = Value == true
-        Section.Container.Visible = not Section.Collapsed
-        Section.Chevron.Rotation = Section.Collapsed and 90 or 0
-        Section:Refresh()
+    Section.Layout = New("UIListLayout", { Padding = UDim.new(0,Deck and 6 or 4), SortOrder = Enum.SortOrder.LayoutOrder })
+    Section.Container = New("Frame", { Parent = Section.Root, Name = "SectionBody", BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(Inset,HeaderHeight), Size = UDim2.new(1,-2*Inset,0,0) }, { Section.Layout })
+    -- A pair of short actions shares a line when each title and icon can fit.
+    -- Regular fields and actions with a description keep the full row.
+    if Deck then
+        local Body = Section.Container
+        local Flow = Section.Layout
+        Flow.FillDirection = Enum.FillDirection.Horizontal
+        Flow.Wraps = true
+        local Queued = false
+        local Observed = setmetatable({}, { __mode = "k" })
+        local function Arrange()
+            Queued = false
+            if not Body.Parent then return end
+            local Rows = {}
+            for _, Row in ipairs(Body:GetChildren()) do
+                if Row:IsA("GuiObject") and Row.Visible then table.insert(Rows, Row) end
+            end
+            table.sort(Rows, function(A,B) return A.LayoutOrder < B.LayoutOrder end)
+            local Half = math.floor((Body.AbsoluteSize.X - Flow.Padding.Offset) / 2)
+            local function Fits(Row)
+                if not Row or not Row:GetAttribute("PairAction") then return false end
+                if (Row:GetAttribute("SearchDescription") or "") ~= "" then return false end
+                local Title = Row:GetAttribute("SearchTitle") or ""
+                local Width = TextService:GetTextSize(Title, 13, Enum.Font.GothamMedium, Vector2.new(2000,40)).X
+                return Width + 50 <= Half
+            end
+            local function Width(Row, Paired)
+                local Size = Row.Size
+                Row.Size = UDim2.new(Paired and 0 or 1, Paired and Half or 0, Size.Y.Scale, Size.Y.Offset)
+            end
+            local I = 1
+            while I <= #Rows do
+                local Paired = Fits(Rows[I]) and Fits(Rows[I+1])
+                Width(Rows[I], Paired)
+                if Paired then Width(Rows[I+1], true) I += 1 end
+                I += 1
+            end
+        end
+        local function QueueLayout()
+            if Queued then return end
+            Queued = true
+            task.defer(Arrange)
+        end
+        AddSignal(Body.ChildAdded, function(Row)
+            if Row:IsA("GuiObject") and not Observed[Row] then
+                Observed[Row] = true
+                AddSignal(Row:GetPropertyChangedSignal("Visible"), QueueLayout)
+                AddSignal(Row:GetAttributeChangedSignal("SearchTitle"), QueueLayout)
+                AddSignal(Row:GetAttributeChangedSignal("SearchDescription"), QueueLayout)
+                AddSignal(Row:GetAttributeChangedSignal("PairAction"), QueueLayout)
+            end
+            QueueLayout()
+        end)
+        AddSignal(Body.ChildRemoved, QueueLayout)
+        AddSignal(Body:GetPropertyChangedSignal("AbsoluteSize"), QueueLayout)
+    end
+
+    function Section:Refresh()
+        local Height = self.Layout.AbsoluteContentSize.Y
+        self.Container.Size = UDim2.new(1,-2*Inset,0,Height)
+        self.Root.Size = UDim2.new(self.Root.Size.X.Scale,self.Root.Size.X.Offset,0,HeaderHeight + (self.Collapsed and 0 or Height + (Deck and 12 or 2)))
     end
     function Section:SetTitle(Value)
-        Section.TitleLabel.Text = tostring(Value)
-        Section.Root:SetAttribute("SearchTitle", tostring(Value))
+        local Name = tostring(Value or "")
+        self.TitleLabel.Text = Deck and Name or Name:upper()
+        self.Root:SetAttribute("SearchTitle", Name)
     end
-    if not IsCanvas or Spec.Collapsible then
-        AddSignal(Header.Activated, function() Section:SetCollapsed(not Section.Collapsed) end)
+    function Section:SetCollapsed(Value)
+        self.Collapsed = Value == true
+        self.Container.Visible = not self.Collapsed
+        self:Refresh()
     end
+    AddSignal(Header.Activated, function() Section:SetCollapsed(not Section.Collapsed) end)
     AddSignal(Section.Layout:GetPropertyChangedSignal("AbsoluteContentSize"), function() Section:Refresh() end)
-    AddSignal(Section.Container.ChildAdded, function() Section:Refresh() end)
-    AddSignal(Section.Container.ChildRemoved, function() Section:Refresh() end)
-    RememberHome(Section.Root, Parent, Section.Root.LayoutOrder)
-    Section.Root:SetAttribute("SearchTitle", tostring(Spec.Title or "Section"))
+    Section:SetTitle(Spec.Title)
     Section:Refresh()
     return Section
 end
@@ -1414,14 +1433,14 @@ Components.Tab = (function()
     function Tabs:New(Title, Icon, Parent)
         self.TabCount += 1
         local Index, Window = self.TabCount, self.Window
-        local IsCanvas = Skin.Id == "Canvas"
+        local IsDeck = Skin.Id == "Deck"
         local Tab = { Name = Title, Type = "Tab", Selected = false, Sections = {}, Index = Index }
         Tab.Frame = New("TextButton", {
             Parent = Parent, Name = "Tab", Text = "", BackgroundTransparency = 1,
-            LayoutOrder = Index, Size = IsCanvas and UDim2.fromOffset(130, 36) or UDim2.new(1, -8, 0, 62),
+            LayoutOrder = Index, Size = IsDeck and UDim2.fromOffset(130, 36) or UDim2.new(1, -8, 0, 62),
             ThemeTag = { BackgroundColor3 = "Selected" },
         })
-        Skin.Round(Tab.Frame, IsCanvas and 18 or 13)
+        Skin.Round(Tab.Frame, IsDeck and 9 or 6)
         Tab.Outline = Skin.Stroke(Tab.Frame, "Accent", 1)
         local Asset = Library:GetIcon(Icon) or (type(Icon) == "string" and Icon:find("rbxasset") and Icon)
         Tab.Icon = New("ImageLabel", {
@@ -1429,38 +1448,33 @@ Components.Tab = (function()
             BackgroundTransparency = 1, Size = UDim2.fromOffset(18, 18),
             ThemeTag = { ImageColor3 = "SubText" },
         })
-        Tab.TitleLabel = Skin.Text(Tab.Frame, Title, IsCanvas and 13 or 10, "SubText")
+        Tab.TitleLabel = Skin.Text(Tab.Frame, Title, IsDeck and 13 or 10, "SubText")
         Tab.Pip = New("Frame", {
-            Parent = Tab.Frame, Size = UDim2.fromOffset(3, 16), Position = UDim2.new(0, -4, 0.5, -8),
+            Parent = Tab.Frame, Size = UDim2.fromOffset(3, 16), Position = UDim2.new(0, 0, 0.5, -8),
             BackgroundTransparency = 1, ThemeTag = { BackgroundColor3 = "Accent" },
         })
         Skin.Round(Tab.Pip, 2)
         function Tab:LayoutNavigation()
-            local Expanded = Window.NavigationExpanded
-            if IsCanvas or Expanded then
-                self.Icon.AnchorPoint, self.Icon.Position = Vector2.new(0, 0.5), UDim2.new(0, 12, 0.5, 0)
-                self.TitleLabel.Position = UDim2.fromOffset(38, 0)
-                self.TitleLabel.Size = UDim2.new(1, -48, 1, 0)
-                self.TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-                self.TitleLabel.TextSize = 13
-                self.Frame.Size = IsCanvas and UDim2.fromOffset(math.clamp(#Title * 7 + 56, 96, 200), 36)
-                    or UDim2.new(1, -8, 0, 40)
+            self.Icon.AnchorPoint = Vector2.new(0, 0.5)
+            self.Icon.Position = UDim2.new(0, 10, 0.5, 0)
+            self.Icon.Size = UDim2.fromOffset(16, 16)
+            self.TitleLabel.Position = UDim2.fromOffset(33, 0)
+            self.TitleLabel.Size = UDim2.new(1, -40, 1, 0)
+            self.TitleLabel.TextSize = 12
+            if IsDeck then
+                local Width = TextService:GetTextSize(Title, 12, Enum.Font.GothamMedium, Vector2.new(2000, 30)).X
+                self.Frame.Size = UDim2.fromOffset(math.ceil(Width) + 46, 36)
             else
-                self.Icon.AnchorPoint, self.Icon.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 10)
-                self.TitleLabel.Position = UDim2.fromOffset(2, 34)
-                self.TitleLabel.Size = UDim2.new(1, -4, 0, 18)
-                self.TitleLabel.TextXAlignment = Enum.TextXAlignment.Center
-                self.TitleLabel.TextSize = 10
-                self.Frame.Size = UDim2.new(1, -8, 0, 62)
+                self.Frame.Size = UDim2.new(1, -2, 0, 36)
             end
         end
         function Tab:UpdateTheme()
-            local Tag = self.Selected and "Accent" or "SubText"
+            local Tag = self.Selected and "Text" or "SubText"
             Creator.AddThemeObject(self.TitleLabel, { TextColor3 = Tag })
             Creator.AddThemeObject(self.Icon, { ImageColor3 = Tag })
-            self.Frame.BackgroundTransparency = self.Selected and 0 or 1
-            self.Outline.Transparency = self.Selected and (IsCanvas and 1 or 0.65) or 1
-            self.Pip.BackgroundTransparency = self.Selected and not IsCanvas and 0 or 1
+            self.Frame.BackgroundTransparency = self.Selected and (IsDeck and 0.1 or 0.40) or 1
+            self.Outline.Transparency = self.Selected and IsDeck and 0.65 or 1
+            self.Pip.BackgroundTransparency = self.Selected and not IsDeck and 0 or 1
         end
         Tab.ContainerFrame = New("ScrollingFrame", {
             Parent = Window.ContainerHolder, Name = "Page", BackgroundTransparency = 1,
@@ -1477,8 +1491,8 @@ Components.Tab = (function()
                 Pending = false
                 if not self.Container.Parent then return end
                 local Width = math.max(1, self.Container.AbsoluteSize.X - 8)
-                local Columns = IsCanvas and Width >= 620 and 2 or 1
-                local Gap, Y, RowHeight, Column = IsCanvas and 14 or 12, 2, 0, 0
+                local Columns = IsDeck and Width >= 468 and 2 or 1
+                local Gap, Y, RowHeight, Column = IsDeck and 9 or 6, 2, 0, 0
                 local Blocks = {}
                 for _, Child in ipairs(self.Container:GetChildren()) do
                     if Child:IsA("GuiObject") and Child.Visible then Blocks[#Blocks + 1] = Child end
@@ -1499,8 +1513,11 @@ Components.Tab = (function()
                 self.Container.CanvasSize = UDim2.fromOffset(0, Y + 6)
             end)
         end
+        local Observed = setmetatable({}, { __mode = "k" })
         local function Observe(Child)
             if not Child:IsA("GuiObject") then return end
+            if Observed[Child] then Tab:Relayout() return end
+            Observed[Child] = true
             AddSignal(Child:GetPropertyChangedSignal("AbsoluteSize"), function() Tab:Relayout() end)
             AddSignal(Child:GetPropertyChangedSignal("Visible"), function() Tab:Relayout() end)
             Tab:Relayout()
@@ -1540,6 +1557,7 @@ Components.Tab = (function()
         local Selected = Index and self.Tabs[Index]
         if not Selected then return false end
         Skin.ClosePopovers()
+        if self.Window.SearchQuery ~= "" then self.Window.ClearSearch() end
         self.SelectedTab = Index
         for I, Tab in ipairs(self.Tabs) do
             Tab.Selected = I == Index
@@ -1548,7 +1566,7 @@ Components.Tab = (function()
             Tab:UpdateTheme()
         end
         self.Window.TabDisplay.Text = Selected.Name
-        self.Window.PageIndex.Text = string.format("%02d / %02d", Index, self.TabCount)
+        
         Selected:Relayout()
         local Page = Selected.Container
         Page.Position = UDim2.fromOffset(0, Library.ReducedMotion and 0 or 6)
@@ -2136,7 +2154,7 @@ Components.Textbox = function(Parent, AlternateInputStyle)
 	return Textbox
 end
 Components.Window = function(Config)
-    local IsCanvas = Skin.Id == "Canvas"
+    local IsDeck = Skin.Id == "Deck"
     local Window = { Minimized = false, Maximized = false, NavigationExpanded = false, SearchQuery = "" }
     local Viewport = game:GetService("Workspace").CurrentCamera.ViewportSize
     local Size = Config.Size or UDim2.fromOffset(Skin.Width, Skin.Height)
@@ -2154,209 +2172,389 @@ Components.Window = function(Config)
         ClipsDescendants = true, BackgroundTransparency = 0,
         ThemeTag = { BackgroundColor3 = "Main" },
     })
-    Skin.Round(Window.Root, IsCanvas and 24 or 20)
-    Skin.Stroke(Window.Root, "Border", 0.08)
-    Window.Scale = New("UIScale", { Parent = Window.Root, Scale = 1 })
+    Skin.Round(Window.Root, IsDeck and 16 or 11)
+    Skin.Stroke(Window.Root, "Border", IsDeck and 0.05 or 0.55)
+    Window.Scale = New("UIScale", { Parent = Window.Root })
+    Window.TabWidth = tonumber(Config.TabWidth) or 148
     local Surface = New("Frame", {
-        Parent = Window.Root, Name = "NavigationSurface", BackgroundTransparency = 0,
-        ThemeTag = { BackgroundColor3 = "Panel" },
+        Name = "NavigationSurface", Parent = Window.Root, ThemeTag = { BackgroundColor3 = "Panel" },
     })
-    local Header = New("Frame", { Parent = Window.Root, Name = "Header", BackgroundTransparency = 1 })
-    local DragHandle = New("Frame", { Parent = Header, Name = "DragHandle", BackgroundTransparency = 1,
-        Size = UDim2.new(1, -110, 1, 0), Active = true })
-    local LogoPlate = New("Frame", {
-        Parent = Header, Position = UDim2.fromOffset(IsCanvas and 20 or 22, IsCanvas and 17 or 19),
-        Size = UDim2.fromOffset(36, 36), ThemeTag = { BackgroundColor3 = "LogoPlate" },
-    })
-    Skin.Round(LogoPlate, IsCanvas and 12 or 11)
+    Skin.Round(Surface, IsDeck and 11 or 9)
+    if IsDeck then Skin.Stroke(Surface, "Border", 0.25) end
+    local Head = New("Frame", { Parent = Window.Root, Name = "Header", BackgroundTransparency = 1 })
+    local DragHandle = New("Frame", { Parent = Head, Name = "DragHandle", Active = true,
+        BackgroundTransparency = 1, Size = UDim2.new(1, -94, 1, 0) })
     Window.Logo = New("ImageLabel", {
-        Parent = LogoPlate, Image = "rbxassetid://115743955187199", BackgroundTransparency = 1,
-        ImageColor3 = Color3.new(1, 1, 1), ImageTransparency = 0, Size = UDim2.fromOffset(26, 26),
-        Position = UDim2.fromOffset(5, 5), ScaleType = Enum.ScaleType.Fit,
+        Parent = Head, Name = "DwacLogo", Image = "rbxassetid://115743955187199",
+        Position = UDim2.fromOffset(IsDeck and 18 or 16, IsDeck and 15 or 13),
+        Size = UDim2.fromOffset(IsDeck and 22 or 30, IsDeck and 22 or 30),
+        BackgroundTransparency = 1, ImageColor3 = Color3.new(1,1,1), ImageTransparency = 0, ScaleType = Enum.ScaleType.Fit,
     })
-    local Brand = Skin.Text(Header, Config.Title or "Dwac Hub", 17, "Text", Enum.FontWeight.Bold)
-    Brand.Position, Brand.Size = UDim2.fromOffset(IsCanvas and 66 or 72, 16), UDim2.new(1, -190, 0, 24)
-    local Subtitle = Skin.Text(Header, Config.SubTitle or Skin.Tagline, 11, "SubText")
-    Subtitle.Position, Subtitle.Size = UDim2.fromOffset(IsCanvas and 67 or 73, 41), UDim2.new(1, -190, 0, 16)
-    local Minimize = Skin.Button(Header, "minus", "Minimize", function() Window:Minimize() end)
-    local Maximize = Skin.Button(Header, "maximize", "Resize", function() Window:Maximize() end)
-    local Close = Skin.Button(Header, "x", "Close", function()
-        Window:Dialog({ Title = "Close " .. (Config.Title or "Dwac Hub") .. "?",
-            Content = "Close the interface for this session?", Buttons = {
-                { Title = "Cancel" }, { Title = "Close", Callback = function() Library:Destroy() end },
-            } })
-    end)
-    Minimize.Position, Maximize.Position, Close.Position = UDim2.new(1, -112, 0, 20), UDim2.new(1, -78, 0, 20), UDim2.new(1, -44, 0, 20)
-    Window.TabHolder = New("ScrollingFrame", {
-        Parent = Window.Root, Name = "Navigation", BackgroundTransparency = 1, BorderSizePixel = 0,
-        ScrollBarThickness = IsCanvas and 2 or 0,
-        ScrollingDirection = IsCanvas and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y,
-        AutomaticCanvasSize = IsCanvas and Enum.AutomaticSize.X or Enum.AutomaticSize.Y,
-        CanvasSize = UDim2.fromOffset(0, 0), ThemeTag = { ScrollBarImageColor3 = "Border" },
-    }, { New("UIListLayout", {
-        FillDirection = IsCanvas and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
-        Padding = UDim.new(0, IsCanvas and 6 or 7), SortOrder = Enum.SortOrder.LayoutOrder,
-        HorizontalAlignment = IsCanvas and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Center,
-    }) })
-    local NavToggle = Skin.Button(Window.Root, "panel-left", "Expand navigation", function()
-        Window:SetNavigationExpanded(not Window.NavigationExpanded)
-    end)
-    NavToggle.Visible = not IsCanvas
-    local PageHeader = New("Frame", { Parent = Window.Root, BackgroundTransparency = 1 })
-    local Eyebrow = Skin.Text(PageHeader, IsCanvas and "YOUR WORKSPACE" or "COMMAND CENTER", 10, "SubText", Enum.FontWeight.SemiBold)
-    Eyebrow.Size = UDim2.new(1, -90, 0, 16)
-    Window.TabDisplay = Skin.Text(PageHeader, "Overview", IsCanvas and 26 or 25, "Text", Enum.FontWeight.Bold)
-    Window.TabDisplay.Position, Window.TabDisplay.Size = UDim2.fromOffset(0, 18), UDim2.new(1, -90, 0, 34)
-    Window.PageIndex = Skin.Text(PageHeader, "01 / 01", 11, "SubText")
-    Window.PageIndex.TextXAlignment = Enum.TextXAlignment.Right
-    Window.PageIndex.Position, Window.PageIndex.Size = UDim2.new(1, -80, 0, 30), UDim2.fromOffset(80, 20)
-    local Search = New("Frame", {
-        Parent = Window.Root, Name = "Search", Size = UDim2.fromOffset(190, 34),
-        ThemeTag = { BackgroundColor3 = "Input" },
-    })
-    Skin.Round(Search, IsCanvas and 17 or 11)
-    Skin.Stroke(Search, "Border", 0.2)
-    local SearchIcon = New("ImageLabel", {
-        Parent = Search, BackgroundTransparency = 1, Image = Library:GetIcon("search"),
-        Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(11, 10),
-        ThemeTag = { ImageColor3 = "SubText" },
-    })
-    Window.SearchBox = New("TextBox", {
-        Parent = Search, BackgroundTransparency = 1, Text = "", ClearTextOnFocus = false,
-        PlaceholderText = "Search controls...", TextSize = 12, FontFace = Font.new(Skin.Font),
-        Position = UDim2.fromOffset(33, 0), Size = UDim2.new(1, -63, 1, 0),
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ThemeTag = { TextColor3 = "Text", PlaceholderColor3 = "SubText" },
-    })
-    local ClearSearch = Skin.Button(Search, "x", "Clear search", function() Window.SearchBox.Text = "" end)
-    ClearSearch.Position, ClearSearch.Size = UDim2.new(1, -28, 0, 3), UDim2.fromOffset(25, 28)
-    ClearSearch.Visible = false
-    Window.ContainerHolder = New("Frame", { Parent = Window.Root, Name = "Content", BackgroundTransparency = 1, ClipsDescendants = true })
-    local Empty = Skin.Text(Window.ContainerHolder, "No matching controls", 15, "SubText")
-    Empty.Size, Empty.TextXAlignment, Empty.Visible = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, false
-    Empty.ZIndex = 5
-    local Footer = New("Frame", { Parent = Window.Root, Name = "Footer", BackgroundTransparency = 1 })
-    local StatusDot = New("Frame", { Parent = Footer, Position = UDim2.fromOffset(0, 7), Size = UDim2.fromOffset(5, 5),
-        ThemeTag = { BackgroundColor3 = "Positive" } })
-    Skin.Round(StatusDot, 3)
-    local FooterText = Skin.Text(Footer, Skin.Id == "Orbit" and "DWAC / ORBIT" or "Made for your flow.", 10, "SubText")
-    FooterText.Position, FooterText.Size = UDim2.fromOffset(13, 0), UDim2.new(1, -170, 0, 20)
-    local ThemeText = Skin.Text(Footer, Library.Theme, 10, "SubText")
-    ThemeText.Position, ThemeText.Size, ThemeText.TextXAlignment = UDim2.new(1, -150, 0, 0), UDim2.fromOffset(150, 20), Enum.TextXAlignment.Right
-    local ThemeButton = New("TextButton", { Parent = Footer, Name = "NextPalette", Text = "", BackgroundTransparency = 1,
-        Position = UDim2.new(1, -150, 0, 0), Size = UDim2.fromOffset(150, 20) })
-    AddSignal(ThemeButton.Activated, function()
-        local Index = table.find(Library.Themes, Library.Theme) or 0
-        Library:SetTheme(Library.Themes[Index % #Library.Themes + 1], true)
-    end)
-    local FooterLine = New("Frame", { Parent = Footer, Size = UDim2.new(1, 0, 0, 1), Position = UDim2.fromOffset(0, -7),
-        BackgroundTransparency = 0.3, ThemeTag = { BackgroundColor3 = "Border" } })
-    local TabModule = Components.Tab:Init(Window)
-    local SearchEnabled = Config.SearchBar ~= false
-    function Window:Relayout()
-        local W, H = self.Root.Size.X.Offset, self.Root.Size.Y.Offset
-        local Rail = self.NavigationExpanded and W >= 540 and 176 or 78
-        local Left = IsCanvas and 24 or Rail + 22
-        local Top = IsCanvas and 192 or 138
-        Header.Size = UDim2.new(1, 0, 0, 72)
-        if IsCanvas then
-            Surface.Size, Surface.Position = UDim2.new(1, 0, 0, 126), UDim2.fromOffset(0, 0)
-            self.TabHolder.Position, self.TabHolder.Size = UDim2.fromOffset(24, 82), UDim2.new(1, -48, 0, 40)
-            PageHeader.Position, PageHeader.Size = UDim2.fromOffset(24, 138), UDim2.new(1, -48, 0, 52)
-            Search.Position, Search.Size = UDim2.new(1, -222, 0, 144), UDim2.fromOffset(198, 34)
-            Eyebrow.Visible = W >= 640
-            self.TabDisplay.Position = UDim2.fromOffset(0, W >= 640 and 18 or 0)
-            self.TabDisplay.TextSize = W >= 640 and 26 or 22
-            if W < 640 then
-                Surface.Size = UDim2.new(1, 0, 0, 116)
-                self.TabHolder.Position = UDim2.fromOffset(24, 72)
-                PageHeader.Position = UDim2.fromOffset(24, 126)
-                Search.Position, Search.Size = UDim2.fromOffset(24, 164), UDim2.new(1, -48, 0, 32)
-                Top = SearchEnabled and 208 or 166
+    local Brand = Skin.Text(Head, Config.Title, 14, "Text", Enum.FontWeight.Bold)
+    local Subtitle = Skin.Text(Head, Config.SubTitle or "", 11, "SubText")
+    local function Line(Parent)
+        return New("Frame", { Parent = Parent, BackgroundTransparency = IsDeck and 0.28 or 0.55,
+            ThemeTag = { BackgroundColor3 = "Border" } })
+    end
+    local HeadLine = Line(Head)
+    HeadLine.Visible = not IsDeck
+    local SearchEnabled = Config.SearchBar == true
+    local SearchOpen = false
+    Window.ContainerHolder = New("Frame", { Name = "Content", Parent = Window.Root, BackgroundTransparency = 1, ClipsDescendants = true })
+    Window.ContainerCanvas = Window.ContainerHolder
+    Window.TabDisplay = Skin.Text(Window.Root, "", 15, "Text", Enum.FontWeight.SemiBold)
+    Window.TabDisplay.Visible = not IsDeck
+    local Empty = Skin.Text(Window.ContainerHolder, "No matching controls", 13, "SubText")
+    Empty.Size = UDim2.fromScale(1, 1)
+    Empty.TextXAlignment = Enum.TextXAlignment.Center
+    Empty.ZIndex, Empty.Visible = 8, false
+local SearchIcon = New("ImageLabel", {
+			Image       = "rbxassetid://10734943674",
+			Size        = UDim2.fromOffset(14, 14),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position    = UDim2.new(0, 9, 0.5, 0),
+			BackgroundTransparency = 1,
+			ThemeTag    = { ImageColor3 = "SubText" },
+		})
+
+		local SearchInput = New("TextBox", {
+			FontFace         = Font.new("rbxasset://fonts/families/GothamSSm.json"),
+			Text             = "",
+			PlaceholderText  = "Search...",
+			PlaceholderColor3 = Color3.fromRGB(211, 224, 215),
+			TextColor3       = Color3.fromRGB(255, 255, 255),
+			TextSize         = 12,
+			TextXAlignment   = Enum.TextXAlignment.Left,
+			TextYAlignment   = Enum.TextYAlignment.Center,
+			BackgroundTransparency = 1,
+			Size             = UDim2.new(1, -36, 1, 0),
+			Position         = UDim2.new(0, 30, 0, 0),
+			ClearTextOnFocus = false,
+			TextTruncate     = Enum.TextTruncate.AtEnd,
+			AutoLocalize     = false,
+			ThemeTag         = { TextColor3 = "Text", PlaceholderColor3 = "SubText" },
+		})
+
+		local SearchStroke = New("UIStroke", {
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Transparency    = 0.45,
+			Color           = Color3.fromRGB(255, 255, 255),
+			ThemeTag        = { Color = "InElementBorder" },
+		})
+
+		local SearchBox = New("Frame", {
+			Size     = UDim2.fromOffset(184, 30),
+			Position = UDim2.new(0, 14, 0, 56),
+			BackgroundTransparency = 0.10,
+			Visible  = SearchEnabled,
+			ZIndex   = 2,
+			ThemeTag = { BackgroundColor3 = "Input" },
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Control) }),
+			SearchStroke,
+			SearchIcon,
+			SearchInput,
+		})
+
+		-- focus effect: sang stroke khi dang go
+		Creator.AddSignal(SearchInput.Focused, function()
+			TweenService:Create(SearchStroke,
+				TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+				{ Transparency = 0.05 }
+			):Play()
+		end)
+		Creator.AddSignal(SearchInput.FocusLost, function()
+			TweenService:Create(SearchStroke,
+				TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+				{ Transparency = 0.35 }
+			):Play()
+		end)
+
+		-- ── Search: gom ket qua tu TAT CA cac tab vao 1 khung ──
+		local SearchLayout = New("UIListLayout", {
+			Padding   = UDim.new(0, 5),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		})
+
+		local SearchResults = New("ScrollingFrame", {
+            Name = "SearchResults",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Visible = false,
+			ZIndex = 5,
+			BottomImage = "rbxassetid://6889812791",
+			MidImage = "rbxassetid://6889812721",
+			TopImage = "rbxassetid://6276641225",
+			ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255),
+			ScrollBarImageTransparency = 0.75,
+			ScrollBarThickness = 3,
+			BorderSizePixel = 0,
+			CanvasSize = UDim2.fromScale(0, 0),
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ThemeTag = { ScrollBarImageColor3 = "SubText" },
+		}, {
+			SearchLayout,
+			New("UIPadding", {
+				PaddingRight  = UDim.new(0, 10),
+				PaddingLeft   = UDim.new(0, 1),
+				PaddingTop    = UDim.new(0, 1),
+				PaddingBottom = UDim.new(0, 1),
+			}),
+		})
+
+		Creator.AddSignal(SearchLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+			SearchResults.CanvasSize = UDim2.new(0, 0, 0, SearchLayout.AbsoluteContentSize.Y + 2)
+		end)
+
+		-- Danh sach element dang bi "muon" sang khung ket qua
+		local MovedElements = {}
+
+		local function ElementMatches(frame, q)
+			for _, d in ipairs(frame:GetDescendants()) do
+				if d:IsA("TextLabel") and d.Text ~= "" and d.Text:lower():find(q, 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+
+		-- Tra cac element ve dung tab/section cu.
+		-- Dung ElementHomes (ghi luc tao) thay vi parent tam thoi -> khong bao gio
+		-- bi xao tron du search nhieu lan hay doi tab giua chung.
+		local function RestoreElements()
+			local Moved = MovedElements
+			MovedElements = {}
+
+			for _, Element in ipairs(Moved) do
+				if Element and Element.Parent then
+					RestoreHome(Element)
+				end
+			end
+
+			-- quet them: bat ky element nao con sot lai trong khung ket qua
+			for _, Child in ipairs(SearchResults:GetChildren()) do
+				if Child:IsA("TextButton") then
+					RestoreHome(Child)
+				end
+			end
+		end
+
+		-- tim element khop trong container (ke ca trong Section) va don vao SearchResults
+		local function CollectMatches(container, q, order)
+			local children = container:GetChildren()
+            local ordered = {}
+            for _, object in ipairs(children) do
+                if object:IsA("GuiObject") then table.insert(ordered, object) end
             end
-            self.PageIndex.Visible = W >= 640 and not SearchEnabled
-            self.TabDisplay.Size = UDim2.new(1, SearchEnabled and W >= 640 and -230 or -10, 0, 34)
-        else
-            LogoPlate.Position = UDim2.fromOffset(math.floor(Rail / 2) - 18, 19)
-            Surface.Size, Surface.Position = UDim2.new(0, Rail, 1, 0), UDim2.fromOffset(0, 0)
-            self.TabHolder.Position, self.TabHolder.Size = UDim2.fromOffset(6, 88), UDim2.new(0, Rail - 12, 1, -146)
-            NavToggle.Position = UDim2.fromOffset(math.floor(Rail / 2) - 15, H - 46)
-            PageHeader.Position, PageHeader.Size = UDim2.fromOffset(Left, 78), UDim2.new(1, -Left - 24, 0, 54)
-            Search.Position, Search.Size = UDim2.new(1, -218, 0, 28), UDim2.fromOffset(106, 30)
-            Brand.Visible, Subtitle.Visible = W >= 580, W >= 580
-            Search.Size = UDim2.fromOffset(math.max(88, W - Left - (W >= 580 and 300 or 132)), 30)
-            Search.Position = UDim2.fromOffset(Left, 28)
-            if W >= 580 then Search.Position = UDim2.new(1, -300, 0, 26) Search.Size = UDim2.fromOffset(178, 32) end
-            Brand.Position, Brand.Size = UDim2.fromOffset(Left, 16), UDim2.fromOffset(math.max(60, W - Left - 330), 24)
-            Subtitle.Position, Subtitle.Size = UDim2.fromOffset(Left, 42), UDim2.fromOffset(math.max(60, W - Left - 330), 16)
+            table.sort(ordered, function(a,b) return a.LayoutOrder < b.LayoutOrder end)
+            for _, child in ipairs(ordered) do
+				if child:IsA("TextButton") and child:GetAttribute("DwacControl") then
+					if child.Visible and ElementMatches(child, q) then
+						-- dam bao co "nha" de tra ve (element tao truoc ban va nay)
+						if not ElementHomes[child] then
+							RememberHome(child, child.Parent, child.LayoutOrder)
+						end
+
+						table.insert(MovedElements, child)
+						child.LayoutOrder = order.n
+						order.n = order.n + 1
+						child.Size = UDim2.new(1, 0, child.Size.Y.Scale, child.Size.Y.Offset)
+                        child.Parent = SearchResults
+					end
+				elseif child:IsA("Frame") then
+					CollectMatches(child, q, order)
+				end
+			end
+		end
+
+		-- dung de xoa search khi nguoi dung bam sang tab khac
+		Window.ClearSearch = function()
+			if SearchInput.Text ~= "" then
+				SearchInput.Text = "" -- kich hoat handler ben duoi -> tu restore
+			else
+				RestoreElements()
+				SearchResults.Visible = false
+                Empty.Visible = false
+			end
+		end
+
+		Creator.AddSignal(SearchInput:GetPropertyChangedSignal("Text"), function()
+			local q = SearchInput.Text:lower()
+            Window.SearchQuery = q
+            Skin.ClosePopovers()
+            SearchResults.CanvasPosition = Vector2.new(0, 0)
+
+			-- luon tra element ve cho cu truoc khi loc lai
+			RestoreElements()
+
+			if q == "" then
+				SearchResults.Visible = false
+                Empty.Visible = false
+				-- hien lai tat ca nut tab + container cua tab dang chon
+				for _, Tab in next, Components.Tab.Tabs do
+					if Tab.Frame then Tab.Frame.Visible = true end
+				end
+				for _, Container in next, Components.Tab.Containers do
+					Container.Visible = false
+				end
+				local Sel = Components.Tab.Containers[Components.Tab.SelectedTab]
+				if Sel then Sel.Visible = true end
+				return
+			end
+
+			-- parent lazy vi ContainerCanvas duoc tao sau doan code nay
+			if not SearchResults.Parent and Window.ContainerCanvas then
+				SearchResults.Parent = Window.ContainerCanvas
+			end
+
+			-- an het container cac tab, chi hien khung ket qua
+			for _, Container in next, Components.Tab.Containers do
+				Container.Visible = false
+			end
+
+			-- gom element khop tu TAT CA cac tab
+			local order = { n = 1 }
+			for _, Tab in next, Components.Tab.Tabs do
+				local before = #MovedElements
+				if Tab.ContainerFrame then
+					CollectMatches(Tab.ContainerFrame, q, order)
+				end
+				local hasMatch = #MovedElements > before
+				local nameMatch = Tab.Name
+					and tostring(Tab.Name):lower():find(q, 1, true) ~= nil
+				if Tab.Frame then
+					Tab.Frame.Visible = hasMatch or nameMatch or false
+				end
+			end
+
+			SearchResults.Visible = true
+            Empty.Visible = #MovedElements == 0
+		end)
+
+    SearchBox.Parent = Head
+    Window.SearchBox, Window.SearchResults = SearchInput, SearchResults
+    local SearchAction = Skin.Button(Head, "search", "Search controls", function()
+        SearchOpen = not SearchOpen
+        if not SearchOpen then Window.ClearSearch() end
+        Window:Relayout()
+        if SearchOpen then SearchInput:CaptureFocus() end
+    end)
+    local SettingsAction = Skin.Button(Head, "settings", "Choose theme", function()
+        local Buttons = {}
+        for _, Name in ipairs(Library.Themes) do
+            table.insert(Buttons, { Title = Name, Callback = function() Library:SetTheme(Name, true) end })
         end
-        Search.Visible = SearchEnabled
-        self.ContainerHolder.Position = UDim2.fromOffset(Left, Top)
-        self.ContainerHolder.Size = UDim2.new(1, -Left - 18, 1, -Top - 42)
-        Footer.Position, Footer.Size = UDim2.new(0, Left, 1, -28), UDim2.new(1, -Left - 24, 0, 20)
+        Window:Dialog({ Title = "Color theme", Content = "Choose a palette.", Buttons = Buttons })
+    end)
+    local Divider = Line(Head)
+    local Min = Skin.Button(Head, "minus", "Minimize", function() Window:Minimize() end)
+    local Max = Skin.Button(Head, "maximize", "Maximize", function() Window:Maximize() end)
+    local Close = Skin.Button(Head, "x", "Close", function()
+        Window:Dialog({ Title = "Close interface?", Content = Config.Title, Buttons = {
+            { Title = "Cancel" }, { Title = "Close", Callback = function() Library:Destroy() end },
+        } })
+    end)
+    Window.TabHolder = New("ScrollingFrame", {
+        Parent = Surface, Name = "Tabs", BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollingDirection = IsDeck and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y,
+        AutomaticCanvasSize = IsDeck and Enum.AutomaticSize.X or Enum.AutomaticSize.Y,
+        CanvasSize = UDim2.fromOffset(0,0), ScrollBarThickness = IsDeck and 2 or 0,
+        ThemeTag = { ScrollBarImageColor3 = "Border" },
+    }, { New("UIListLayout", {
+        FillDirection = IsDeck and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
+        Padding = UDim.new(0, IsDeck and 4 or 5), SortOrder = Enum.SortOrder.LayoutOrder,
+    }) })
+    local MenuLabel = Skin.Text(Surface, "MENU", 10, "SubText", Enum.FontWeight.SemiBold)
+    MenuLabel.Visible = not IsDeck
+    local Footer = New("Frame", { Parent = Window.Root, Name = "Account",
+        BackgroundTransparency = IsDeck and 1 or 0.55, ThemeTag = { BackgroundColor3 = "Card" } })
+    Skin.Round(Footer, 8)
+    local FootLine = Line(Window.Root)
+    FootLine.Visible = IsDeck
+    local Pfp = New("ImageLabel", { Parent = Footer, Name = "Avatar", BackgroundTransparency = 1,
+        Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150" })
+    Skin.Round(Pfp, 20)
+    local Account = Skin.Text(Footer, LocalPlayer.DisplayName or LocalPlayer.Name or "", 11, "Text", Enum.FontWeight.SemiBold)
+    local Username = Skin.Text(Footer, "@" .. (LocalPlayer.Name or ""), 10, "SubText")
+    Username.Visible = not IsDeck
+    local BindBadge = New("Frame", { Parent = Footer, Name = "Shortcut", Visible = IsDeck, ThemeTag = { BackgroundColor3 = "Panel" } })
+    Skin.Round(BindBadge, 6)
+    Skin.Stroke(BindBadge, "Border", 0.25)
+    local Bind = Skin.Text(BindBadge, "", 10, "SubText")
+    Bind.Size, Bind.TextXAlignment = UDim2.fromScale(1,1), Enum.TextXAlignment.Center
+    function Window:UpdateBind()
+        local Value = Library.MinimizeKeybind and Library.MinimizeKeybind.Value or Library.MinimizeKey.Name
+        Bind.Text = Value:gsub("Control"," Ctrl"):gsub("Shift"," Shift")
+    end
+    local TabModule = Components.Tab:Init(Window)
+    function Window:SetControlVisible(Object, Value)
+        Object.Visible = Value
+        if self.SearchQuery ~= "" then
+            local Query = SearchInput.Text
+            Window.ClearSearch()
+            SearchInput.Text = Query
+        end
+    end
+    function Window:SetSearchBar(Value)
+        SearchEnabled = Value == true
+        if not SearchEnabled then Window.ClearSearch() SearchOpen = false end
+        Window:Relayout()
+    end
+
+    function Window:Relayout()
+        local W = self.Root.Size.X.Offset
+        Head.Size = UDim2.new(1, 0, 0, IsDeck and 50 or 56)
+        HeadLine.Size, HeadLine.Position = UDim2.new(1, -24, 0, 1), UDim2.new(0, 12, 1, -1)
+        Min.Size, Max.Size, Close.Size = UDim2.fromOffset(28,28), UDim2.fromOffset(28,28), UDim2.fromOffset(28,28)
+        local Y = IsDeck and 11 or 14
+        Close.Position = UDim2.new(1,-36,0,Y)
+        Min.Position = UDim2.new(1,IsDeck and -98 or -74,0,Y)
+        Max.Position, Max.Visible = UDim2.new(1,-67,0,Y), IsDeck
+        Divider.Visible, SettingsAction.Visible = IsDeck, IsDeck
+        SearchAction.Visible = IsDeck and SearchEnabled
+        SearchBox.Visible = SearchEnabled and (not IsDeck or SearchOpen)
+        if IsDeck then
+            local TextWidth = TextService:GetTextSize(Brand.Text, 14, Enum.Font.GothamBold, Vector2.new(1600,32)).X + 4
+            local BrandWidth = math.min(TextWidth, math.max(70, W - (SearchOpen and 345 or 235)))
+            Brand.Position, Brand.Size = UDim2.fromOffset(51,0), UDim2.fromOffset(BrandWidth,50)
+            Subtitle.Position, Subtitle.Size = UDim2.fromOffset(54 + BrandWidth,0), UDim2.fromOffset(math.max(0,W - BrandWidth - 250),50)
+            Subtitle.Visible = not SearchOpen
+            SearchAction.Position, SettingsAction.Position = UDim2.new(1,-168,0,Y), UDim2.new(1,-135,0,Y)
+            Divider.Size, Divider.Position = UDim2.fromOffset(1,18), UDim2.new(1,-104,0,17)
+            local SW = math.clamp(W - BrandWidth - 229, 55, 195)
+            SearchBox.Size, SearchBox.Position = UDim2.fromOffset(SW,30), UDim2.new(1,-SW-171,0,10)
+            Surface.Position, Surface.Size = UDim2.fromOffset(15,52), UDim2.new(1,-30,0,49)
+            self.TabHolder.Position, self.TabHolder.Size = UDim2.fromOffset(5,6), UDim2.new(1,-10,0,42)
+            self.ContainerHolder.Position, self.ContainerHolder.Size = UDim2.fromOffset(15,106), UDim2.new(1,-23,1,-143)
+            Footer.Position, Footer.Size = UDim2.new(0,15,1,-32), UDim2.new(1,-30,0,30)
+            FootLine.Position, FootLine.Size = UDim2.new(0,1,1,-34), UDim2.new(1,-2,0,1)
+            Pfp.Position, Pfp.Size = UDim2.fromOffset(1,5), UDim2.fromOffset(20,20)
+            Account.Position, Account.Size = UDim2.fromOffset(28,0), UDim2.new(1,-126,1,0)
+            BindBadge.Position, BindBadge.Size = UDim2.new(1,-79,0,4), UDim2.fromOffset(79,22)
+        else
+            local Rail = math.clamp(Window.TabWidth, 120, math.min(184, math.floor(W*0.34)))
+            Surface.Position, Surface.Size = UDim2.fromOffset(1,1), UDim2.new(0,Rail,1,-2)
+            Brand.Position, Brand.Size = UDim2.fromOffset(59,11), UDim2.new(0,math.max(66,Rail-62),0,19)
+            Subtitle.Position, Subtitle.Size = UDim2.fromOffset(60,30), UDim2.fromOffset(math.max(65,Rail-60),16)
+            local SW = math.clamp(W-Rail-107,68,185)
+            SearchBox.Size, SearchBox.Position = UDim2.fromOffset(SW,30), UDim2.new(1,-SW-100,0,13)
+            MenuLabel.Position, MenuLabel.Size = UDim2.fromOffset(22,64), UDim2.new(1,-30,0,19)
+            self.TabHolder.Position, self.TabHolder.Size = UDim2.fromOffset(9,91), UDim2.new(1,-16,1,-154)
+            self.TabDisplay.Position, self.TabDisplay.Size = UDim2.fromOffset(Rail+12,65), UDim2.new(1,-Rail-25,0,25)
+            self.ContainerHolder.Position, self.ContainerHolder.Size = UDim2.fromOffset(Rail+10,94), UDim2.new(1,-Rail-20,1,-105)
+            Footer.Position, Footer.Size = UDim2.new(0,10,1,-56), UDim2.fromOffset(Rail-20,45)
+            Pfp.Position, Pfp.Size = UDim2.fromOffset(8,8), UDim2.fromOffset(28,28)
+            Account.Position, Account.Size = UDim2.fromOffset(43,6), UDim2.new(1,-48,0,17)
+            Username.Position, Username.Size = UDim2.fromOffset(43,23), UDim2.new(1,-48,0,15)
+        end
+        self:UpdateBind()
         for _, Tab in ipairs(TabModule.Tabs) do Tab:LayoutNavigation() Tab:Relayout() end
     end
     function Window:SetNavigationExpanded(Value)
-        self.NavigationExpanded = Value == true
+        Window.TabWidth = Value and 174 or 130
         self:Relayout()
     end
-    local SavedVisibility = setmetatable({}, { __mode = "k" })
-    local SavedCollapse = setmetatable({}, { __mode = "k" })
-    function Window:SetControlVisible(Object, Value)
-        if self.SearchQuery == "" then Object.Visible = Value return end
-        SavedVisibility[Object] = Value
-        self:ApplySearch()
-    end
-    function Window:ApplySearch()
-        local Query = self.SearchBox.Text:lower():match("^%s*(.-)%s*$")
-        self.SearchQuery = Query
-        ClearSearch.Visible = Query ~= ""
-        local First, Total, CurrentMatches = nil, 0, 0
-        for Index, Tab in ipairs(TabModule.Tabs) do
-            local Matches = 0
-            for Object, Home in pairs(ElementHomes) do
-                if Object.Parent and Object:GetAttribute("DwacControl") and Object:IsDescendantOf(Tab.Container) then
-                    if SavedVisibility[Object] == nil then SavedVisibility[Object] = Object.Visible end
-                    local SectionTitle = ""
-                    local SectionRoot = Home.Parent and Home.Parent.Parent
-                    if SectionRoot and SectionRoot:GetAttribute("DwacSection") then
-                        SectionTitle = SectionRoot:GetAttribute("SearchTitle") or ""
-                    end
-                    local Text = (tostring(Object:GetAttribute("SearchTitle") or "") .. " " .. tostring(Object:GetAttribute("SearchDescription") or "") .. " " .. SectionTitle):lower()
-                    local Match = Query == "" or Text:find(Query, 1, true) ~= nil or Tab.Name:lower():find(Query, 1, true) ~= nil
-                    Object.Visible = SavedVisibility[Object] and Match
-                    if Object.Visible then Matches += 1 end
-                    if Query == "" then SavedVisibility[Object] = nil end
-                end
-            end
-            for _, Section in ipairs(Tab.Sections) do
-                local HasVisible = false
-                for _, Child in ipairs(Section.Container:GetChildren()) do
-                    if Child:IsA("GuiObject") and Child.Visible then HasVisible = true break end
-                end
-                Section.Root.Visible = Query == "" or HasVisible
-                if Query ~= "" then
-                    if SavedCollapse[Section] == nil then SavedCollapse[Section] = Section.View.Collapsed end
-                    if HasVisible then Section:SetCollapsed(false) end
-                elseif SavedCollapse[Section] ~= nil then
-                    Section:SetCollapsed(SavedCollapse[Section]) SavedCollapse[Section] = nil
-                end
-            end
-            Tab.Frame.Visible = Query == "" or Matches > 0
-            if Matches > 0 then First = First or Index end
-            if Index == TabModule.SelectedTab then CurrentMatches = Matches end
-            Total += Matches
-            Tab:Relayout()
-        end
-        if Query ~= "" and CurrentMatches == 0 and First then TabModule:SelectTab(First) end
-        Empty.Visible = Query ~= "" and Total == 0
-    end
-    AddSignal(Window.SearchBox:GetPropertyChangedSignal("Text"), function() Window:ApplySearch() end)
-    function Window:SetSearchBar(Value)
-        SearchEnabled = Value == true
-        if not SearchEnabled then self.SearchBox.Text = "" end
-        self:Relayout()
-    end
+
     function Window:SetSize(Value)
         local View = game:GetService("Workspace").CurrentCamera.ViewportSize
         local Fitted = Fit(Vector2.new(Value.X.Offset + Value.X.Scale * View.X, Value.Y.Offset + Value.Y.Scale * View.Y))
@@ -2377,7 +2575,7 @@ Components.Window = function(Config)
         Skin.ClosePopovers()
         if type(Value) == "boolean" then self.Minimized = Value else self.Minimized = not self.Minimized end
         self.Root.Visible = not self.Minimized
-        if Library.MinimizerGUI then Library.MinimizerGUI.Enabled = self.Minimized end
+        if Library.MinimizerGUI and Library.MinimizerGUI.Parent then Library.MinimizerGUI.Enabled = self.Minimized end
         if not self.Minimized then
             Skin.Animate(self.Scale, { Scale = 1 })
         end
@@ -2386,7 +2584,7 @@ Components.Window = function(Config)
     function Window:Destroy() Library:Destroy() end
     function Window:AddTab(Value)
         local Tab = TabModule:New(Value.Title or "Untitled", Value.Icon, self.TabHolder)
-        self.PageIndex.Text = string.format("%02d / %02d", TabModule.SelectedTab, TabModule.TabCount)
+        
         return Tab
     end
     function Window:GetCurrentTab() return TabModule:GetCurrentTab() end
@@ -2408,11 +2606,11 @@ Components.Window = function(Config)
         return Dialog
     end
     function Window:UpdateTheme()
-        ThemeText.Text = Library.Theme
+
         for _, Tab in ipairs(TabModule.Tabs) do Tab:UpdateTheme() end
     end
     Window.DarkGlassSurface = { Frame = Window.Root, Sidebar = Surface }
-    Window.TabWidth = IsCanvas and 0 or 78
+
     Skin.Drag(DragHandle, Window)
     local Resize = New("TextButton", {
         Parent = Window.Root, Name = "ResizeHandle", Text = "", BackgroundTransparency = 1,
@@ -2443,7 +2641,7 @@ Components.Window = function(Config)
     end)
     AddSignal(Window.Root:GetPropertyChangedSignal("Visible"), function()
         Window.Minimized = not Window.Root.Visible
-        if Library.MinimizerGUI then Library.MinimizerGUI.Enabled = Window.Minimized end
+        if Library.MinimizerGUI and Library.MinimizerGUI.Parent then Library.MinimizerGUI.Enabled = Window.Minimized end
     end)
     AddSignal(game:GetService("Workspace").CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function()
         Window:SetSize(Window.Size)
@@ -2470,9 +2668,10 @@ ElementsTable.Button = (function()
 		Config.Callback = Config.Callback or function() end
 
 		local ButtonFrame = Components.Element(Config.Title, Config.Description, self.Container, true, Config)
+        Skin.StyleControl(ButtonFrame, "Button", Config)
 
 		local ButtonIco = New("ImageLabel", {
-			Image = "rbxassetid://10734898476",
+			Image = (type(Config.Icon) == "string" and Library:GetIcon(Config.Icon)) or "rbxassetid://10734898476",
 			Size = UDim2.fromOffset(16, 16),
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -12, 0.5, 0),
@@ -2480,7 +2679,7 @@ ElementsTable.Button = (function()
 			ZIndex = 2,
 			Parent = ButtonFrame.Frame,
 			ThemeTag = {
-				ImageColor3 = "SubText",
+				ImageColor3 = Skin.Id == "Deck" and Config.Primary and "PrimaryText" or "SubText",
 			},
 		})
 
@@ -2519,6 +2718,7 @@ ElementsTable.Toggle = (function()
 		}
 
 		local ToggleFrame = Components.Element(Config.Title, Config.Description, self.Container, true, Config)
+        Skin.StyleControl(ToggleFrame, "Toggle", Config)
 		Skin.Reserve(ToggleFrame, 60)
 
 		Toggle.SetTitle        = ToggleFrame.SetTitle
@@ -2530,7 +2730,7 @@ ElementsTable.Toggle = (function()
 
 		-- ── Track (pill) ──────────────────────────────────────
 		local Track = New("Frame", {
-			Size             = UDim2.fromOffset(44, 24),
+			Size             = UDim2.fromOffset(36, 20),
 			AnchorPoint      = Vector2.new(1, 0.5),
 			Position         = UDim2.new(1, -12, 0.5, 0),
 			BackgroundColor3 = Color3.fromRGB(20, 21, 26),
@@ -2564,7 +2764,7 @@ ElementsTable.Toggle = (function()
 
 		-- ── Thumb ─────────────────────────────────────────────
 		local Thumb = New("Frame", {
-			Size             = UDim2.fromOffset(18, 18),
+			Size             = UDim2.fromOffset(14, 14),
 			AnchorPoint      = Vector2.new(0, 0.5),
 			Position         = UDim2.new(0, 3, 0.5, 0),
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -2596,18 +2796,18 @@ ElementsTable.Toggle = (function()
 		-- ON state
 		local function applyOn()
 			TweenService:Create(Fill,  TI_FAST, { Size     = UDim2.fromScale(1, 1)    }):Play()
-			TweenService:Create(Thumb, TI_BACK, { Position = UDim2.new(0, 23, 0.5, 0)}):Play()
+			TweenService:Create(Thumb, TI_BACK, { Position = UDim2.new(0, 19, 0.5, 0)}):Play()
 		end
 
 		-- Press squish
 		Creator.AddSignal(ToggleFrame.Frame.MouseButton1Down, function()
 			TweenService:Create(Thumb, TI_QUICK, {
-				Size = UDim2.fromOffset(Toggle.Value and 16 or 21, 18),
+				Size = UDim2.fromOffset(Toggle.Value and 13 or 16, 14),
 			}):Play()
 		end)
 		Creator.AddSignal(ToggleFrame.Frame.MouseButton1Up, function()
 			TweenService:Create(Thumb, TI_BACK, {
-				Size = UDim2.fromOffset(18, 18),
+				Size = UDim2.fromOffset(14, 14),
 			}):Play()
 		end)
 
@@ -2693,6 +2893,7 @@ ElementsTable.Dropdown = (function()
 		end
 
 		local DropdownFrame = Components.Element(Config.Title, Config.Description, self.Container, false, Config)
+        Skin.StyleControl(DropdownFrame, "Dropdown", Config)
 		Skin.Reserve(DropdownFrame, 184)
 
 		Dropdown.SetTitle = DropdownFrame.SetTitle
@@ -3023,25 +3224,20 @@ ElementsTable.Dropdown = (function()
 
 		table.insert(Library.OpenFrames, DropdownHolderCanvas)
 
-        local XADD = 195
-        local DEFAULT_Y_OFFSET_WITH_OBJ = -5
-        local DEFAULT_Y_OFFSET_WITHOUT_OBJ = 18
+        local PopupMargin = 5
+        
+        
         local MAX_DROPDOWN_ITEMS = 5
 
         local function RecalculateListPosition()
-            local Add = 0
-            local availableSpace = Camera.ViewportSize.Y - DropdownInner.AbsolutePosition.Y
-            local neededSpace = DropdownHolderCanvas.AbsoluteSize.Y - 5
-
-            if availableSpace < neededSpace then
-                Add = neededSpace - availableSpace + 40
-            end
-
-            local defaultYOffset = (DEFAULT_Y_OFFSET_WITH_OBJ - Add) or DEFAULT_Y_OFFSET_WITHOUT_OBJ
-            local baseX = DropdownInner.AbsolutePosition.X - 1 + XADD
-            local baseY = DropdownInner.AbsolutePosition.Y + defaultYOffset
-
-            DropdownHolderCanvas.Position = UDim2.fromOffset(baseX, baseY)
+            local Origin = Library.GUI.AbsolutePosition
+            local Anchor = DropdownInner.AbsolutePosition - Origin
+            local View = Library.GUI.AbsoluteSize
+            local Popup = DropdownHolderCanvas.AbsoluteSize
+            local X = math.clamp(Anchor.X, PopupMargin, math.max(PopupMargin, View.X - Popup.X - PopupMargin))
+            local Below = Anchor.Y + DropdownInner.AbsoluteSize.Y + PopupMargin
+            local Y = Below + Popup.Y <= View.Y and Below or Anchor.Y - Popup.Y - PopupMargin
+            DropdownHolderCanvas.Position = UDim2.fromOffset(X, math.clamp(Y, PopupMargin, math.max(PopupMargin, View.Y - Popup.Y - PopupMargin)))
         end
 
 		local ListSizeX = 0
@@ -3171,9 +3367,13 @@ ElementsTable.Dropdown = (function()
 			Dropdown:Open()
 		end)
 
-		local ScrollFrame = self.ScrollFrame
+		local HomeScroll = self.ScrollFrame
+        local ScrollFrame = HomeScroll
 		function Dropdown:Open()    
-			Dropdown.Opened = true
+			Skin.ClosePopovers()
+            local Results = Library.Window.SearchResults
+            ScrollFrame = DropdownFrame.Frame:IsDescendantOf(Results) and Results or HomeScroll
+            Dropdown.Opened = true
 			local hasTop = Dropdown.Searchable or Dropdown.Multi
 			if Dropdown.Searchable then
 				SearchBase.Visible = true
@@ -3840,6 +4040,7 @@ ElementsTable.Paragraph = (function()
 		Config.Content = Config.Content or ""
 
 		local Frame = Components.Element(Config.Title, Config.Content, self.Container or Paragraph.Container, false, Config)
+        Skin.StyleControl(Frame, "Paragraph", Config)
 
 		-- Paragraph khong tuong tac duoc nen nen phai NHAT hon element thuong.
 		-- Phai bo tag "ElementTransparency" chu khong chi gan gia tri: neu giu
@@ -3896,6 +4097,7 @@ ElementsTable.Slider = (function()
 		local Typing   = false
 
 		local SliderFrame = Components.Element(Config.Title, Config.Description, self.Container, false, Config)
+        Skin.StyleControl(SliderFrame, "Slider", Config)
 
 		Skin.Reserve(SliderFrame, 72)
 
@@ -4133,6 +4335,7 @@ ElementsTable.Keybind = (function()
 		local Picking = false
 
 		local KeybindFrame = Components.Element(Config.Title, Config.Description, self.Container, true, Config)
+        Skin.StyleControl(KeybindFrame, "Keybind", Config)
 
 		Keybind.SetTitle = KeybindFrame.SetTitle
 		Keybind.SetDesc = KeybindFrame.SetDesc
@@ -4355,6 +4558,7 @@ ElementsTable.Colorpicker = (function()
 		Colorpicker:SetHSVFromRGB(Colorpicker.Value)
 
 		local ColorpickerFrame = Components.Element(Config.Title, Config.Description, self.Container, true, Config)
+        Skin.StyleControl(ColorpickerFrame, "Colorpicker", Config)
         Skin.Reserve(ColorpickerFrame, 42)
 
 		Colorpicker.SetTitle = ColorpickerFrame.SetTitle
@@ -4900,6 +5104,7 @@ ElementsTable.Input = (function()
 		}
 
 		local InputFrame = Components.Element(Config.Title, Config.Description, self.Container, false, Config)
+        Skin.StyleControl(InputFrame, "Input", Config)
 		Skin.Reserve(InputFrame, 184)
 
 		Input.SetTitle = InputFrame.SetTitle
@@ -6184,7 +6389,7 @@ local SaveManager = {} do
 	-- SaveManager:BuildFolderTree()
 end
 
-local InterfaceManager = { Settings = { Theme = Skin.DefaultTheme, Transparency = false, MenuKeybind = "LeftControl" },
+local InterfaceManager = { Settings = { Theme = Skin.DefaultTheme, Transparency = Skin.Id == "Glass", MenuKeybind = "LeftControl" },
     Folder = "DwacUI/" .. Skin.Id }
 function InterfaceManager:SetTheme(Value) self.Settings.Theme = Skin.ResolveTheme(Value) end
 function InterfaceManager:SetLibrary(Value) self.Library = Value end
@@ -6238,7 +6443,11 @@ function InterfaceManager:BuildInterfaceSection(Tab)
         end,
     })
     local Key = Section:AddKeybind("MenuKeybind", { Title = "Show / hide interface", Default = self.Settings.MenuKeybind })
-    Key:OnChanged(function(Value) self.Settings.MenuKeybind = Value self:SaveSettings() end)
+    Key:OnChanged(function()
+        self.Settings.MenuKeybind = Key.Value
+        if ActiveLibrary.Window then ActiveLibrary.Window:UpdateBind() end
+        self:SaveSettings()
+    end)
     ActiveLibrary.MinimizeKeybind = Key
     return Section, Theme
 end
@@ -6252,12 +6461,12 @@ function Library:CreateWindow(Config)
     self.PerformanceMode = Config.PerformanceMode ~= false
     self.ReducedMotion = Config.ReducedMotion == true
     self.Theme = Skin.ResolveTheme(Config.Theme)
-    self.Transparency = Config.Transparency == true
-    self.GlassTransparencyValue = math.clamp(tonumber(Config.GlassTransparency) or 0.04, 0, 0.18)
-    self.SidebarTransparencyValue = math.clamp(tonumber(Config.SidebarTransparency) or 0.03, 0, 0.18)
+    self.Transparency = Config.Transparency == true or (Config.Transparency == nil and Skin.Id == "Glass")
+    self.GlassTransparencyValue = math.clamp(tonumber(Config.GlassTransparency) or (Skin.Id == "Glass" and 0.22 or 0), 0, 0.65)
+    self.SidebarTransparencyValue = math.clamp(tonumber(Config.SidebarTransparency) or (Skin.Id == "Glass" and 0.50 or 0), 0, 0.80)
     local Window = Components.Window({
         Parent = GUI, Size = Config.Size, Title = Config.Title or "Dwac Hub",
-        SubTitle = Config.SubTitle, SearchBar = Config.SearchBar,
+        SubTitle = Config.SubTitle, SearchBar = Config.SearchBar, TabWidth = Config.TabWidth,
     })
     self.Window, self.WindowFrame = Window, Window.Root
     InterfaceManager:SetTheme(self.Theme)
@@ -6268,20 +6477,20 @@ function Library:CreateWindow(Config)
         ProtectGui(RestoreGUI)
         self.MinimizerGUI = RestoreGUI
         local Restore = New("TextButton", {
-            Parent = RestoreGUI, Name = "Restore", Text = "", Size = UDim2.fromOffset(Skin.Id == "Orbit" and 48 or 142, 46),
+            Parent = RestoreGUI, Name = "Restore", Text = "", Size = UDim2.fromOffset(Skin.Id == "Glass" and 48 or 142, 46),
             Position = UDim2.fromOffset(18, 100), ThemeTag = { BackgroundColor3 = "Panel" },
         })
-        Skin.Round(Restore, Skin.Id == "Orbit" and 16 or 23)
+        Skin.Round(Restore, Skin.Id == "Glass" and 16 or 23)
         Skin.Stroke(Restore, "Accent", 0.3)
         local Plate = New("Frame", { Parent = Restore, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(6, 6),
             ThemeTag = { BackgroundColor3 = "LogoPlate" } })
-        Skin.Round(Plate, Skin.Id == "Orbit" and 11 or 17)
+        Skin.Round(Plate, Skin.Id == "Glass" and 11 or 17)
         New("ImageLabel", {
             Parent = Plate, Image = "rbxassetid://115743955187199", BackgroundTransparency = 1,
             ImageColor3 = Color3.new(1, 1, 1), ImageTransparency = 0,
             Size = UDim2.fromOffset(25, 25), Position = UDim2.fromOffset(4, 4), ScaleType = Enum.ScaleType.Fit,
         })
-        if Skin.Id == "Canvas" then
+        if Skin.Id == "Deck" then
             local Label = Skin.Text(Restore, "Dwac Hub", 13, "Text", Enum.FontWeight.SemiBold)
             Label.Position, Label.Size = UDim2.fromOffset(48, 0), UDim2.new(1, -54, 1, 0)
         end
@@ -6330,7 +6539,7 @@ end
 function Library:SetGlassTransparency(Value)
     Value = tonumber(Value)
     if not Value then return false end
-    self.GlassTransparencyValue = math.clamp(Value, 0, 0.18)
+    self.GlassTransparencyValue = math.clamp(Value, 0, 0.65)
     self:ToggleTransparency(self.Transparency)
     return true
 end
@@ -6338,7 +6547,7 @@ function Library:GetGlassTransparency() return self.GlassTransparencyValue end
 function Library:SetSidebarTransparency(Value)
     Value = tonumber(Value)
     if not Value then return false end
-    self.SidebarTransparencyValue = math.clamp(Value, 0, 0.18)
+    self.SidebarTransparencyValue = math.clamp(Value, 0, 0.80)
     self:ToggleTransparency(self.Transparency)
     return true
 end
