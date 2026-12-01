@@ -26,81 +26,65 @@ local function CreateObsidianTheme(Spec)
 	local Lum = 0.299 * Accent.R + 0.587 * Accent.G + 0.114 * Accent.B
 	local ToggleThumb = Lum > 0.72 and Color3.fromRGB(13, 14, 18) or Color3.fromRGB(255, 255, 255)
 
-	local BaseBlack = Color3.fromRGB(6, 6, 9)
-	local DeepObsidian = Color3.fromRGB(8, 8, 12)
-	local CardBase = Color3.fromRGB(18, 19, 25)
-	local HoverBase = Color3.fromRGB(30, 32, 41)
-	local BorderBase = Color3.fromRGB(38, 41, 51)
-	local SoftBorderBase = Color3.fromRGB(54, 58, 71)
-	local TextWhite = Color3.fromRGB(244, 246, 250)
-	local SubTextGrey = Color3.fromRGB(158, 165, 180)
+	local Main = Spec.Main or BlendColor(Color3.fromRGB(13, 17, 25), Tint, 0.06 * s)
+	local Panel = Spec.Panel or BlendColor(Color3.fromRGB(22, 25, 33), Tint, 0.08 * s)
+	local Line = Spec.Border or BlendColor(Color3.fromRGB(54, 58, 71), Tint, 0.12 * b)
+	local Card = Panel:Lerp(Color3.fromRGB(125, 140, 165), 0.10)
+	local Field = Card:Lerp(Color3.fromRGB(142, 158, 180), 0.10)
+	local Selected = Card:Lerp(Accent, 0.19)
+	local Rim = Line:Lerp(Accent, 0.16)
+	local Text = Color3.fromRGB(243, 246, 251)
 
 	return {
 		Name = Spec.Name,
 		Accent = Accent,
 		Tint = Tint,
-
-		Main = Spec.Main or BlendColor(Color3.fromRGB(13, 17, 25), Tint, 0.06 * s),
-		Panel = Spec.Panel or BlendColor(Color3.fromRGB(22, 25, 33), Tint, 0.08 * s),
-		Border = Spec.Border or BlendColor(SoftBorderBase, Tint, 0.12 * b),
-
-		-- Obsidian-black main surface balanced to subtly shift hue with every theme
-		DarkGlassMain = BlendColor(DeepObsidian, Tint, math.min(0.08 * s, 0.15)),
-		DarkGlassBorder = BlendColor(SoftBorderBase, Accent, math.min(0.36 * b, 0.68)),
-		DarkGlassGradient = ColorSequence.new({
-			ColorSequenceKeypoint.new(0.00, BlendColor(Color3.fromRGB(20, 21, 28), Tint, math.min(0.18 * s, 0.28))),
-			ColorSequenceKeypoint.new(0.35, BlendColor(Color3.fromRGB(12, 13, 18), Tint, math.min(0.11 * s, 0.19))),
-			ColorSequenceKeypoint.new(0.75, BlendColor(Color3.fromRGB(8, 8, 12), Tint, math.min(0.06 * s, 0.12))),
-			ColorSequenceKeypoint.new(1.00, BlendColor(BaseBlack, Tint, math.min(0.035 * s, 0.08))),
-		}),
+		Main = Main,
+		Panel = Panel,
+		Border = Line,
+		DarkGlassMain = Main,
+		DarkGlassBorder = Line,
+		DarkGlassGradient = ColorSequence.new(Panel, Main),
 		DarkGlassGlow = Glow,
-		SidebarGlassGradient = ColorSequence.new({
-			ColorSequenceKeypoint.new(0.00, BlendColor(Color3.fromRGB(22, 23, 30), Tint, math.min(0.15 * s, 0.24))),
-			ColorSequenceKeypoint.new(0.50, BlendColor(Color3.fromRGB(14, 15, 20), Tint, math.min(0.085 * s, 0.15))),
-			ColorSequenceKeypoint.new(1.00, BlendColor(Color3.fromRGB(10, 10, 14), Tint, math.min(0.045 * s, 0.10))),
-		}),
+		SidebarGlassGradient = ColorSequence.new(Panel),
 		DarkGlassNoise = 1,
 
-		TitleBarLine = BlendColor(BorderBase, Tint, math.min(0.24 * s, 0.42)),
-		Tab = TextWhite,
+		TitleBarLine = Line,
+		Tab = Text,
+		Element = Card,
+		ElementBorder = Line,
+		InElementBorder = Rim,
+		ElementTransparency = Spec.ElementTransparency or 0.20,
 
-		Element = BlendColor(CardBase, Tint, math.min(0.075 * s, 0.15)),
-		ElementBorder = BlendColor(BorderBase, Accent, math.min(0.20 * b, 0.48)),
-		InElementBorder = BlendColor(SoftBorderBase, Accent, math.min(0.30 * b, 0.58)),
-		ElementTransparency = Spec.ElementTransparency ~= nil and Spec.ElementTransparency or 0.08,
-
-		ToggleTrack = BlendColor(Color3.fromRGB(22, 24, 31), Tint, math.min(0.08 * s, 0.16)),
+		ToggleTrack = Field,
 		ToggleSlider = Accent,
-		ToggleToggled = BlendColor(DeepObsidian, Tint, math.min(0.04 * s, 0.08)),
+		ToggleToggled = Main,
 		ToggleThumb = ToggleThumb,
 		TransparenToggle = 0.14,
+		SliderRail = Line,
 
-		SliderRail = BlendColor(Color3.fromRGB(36, 39, 49), Tint, math.min(0.14 * s, 0.26)),
-
-		DropdownFrame = BlendColor(Color3.fromRGB(13, 14, 19), Tint, math.min(0.065 * s, 0.13)),
-		DropdownHolder = BlendColor(Color3.fromRGB(10, 11, 15), Tint, math.min(0.065 * s, 0.13)),
-		DropdownBorder = BlendColor(SoftBorderBase, Accent, math.min(0.28 * b, 0.56)),
-		DropdownOption = BlendColor(Color3.fromRGB(24, 26, 34), Accent, 0.14),
-
-		Keybind = BlendColor(Color3.fromRGB(13, 14, 19), Tint, math.min(0.065 * s, 0.13)),
-
-		Input = BlendColor(Color3.fromRGB(11, 12, 17), Tint, math.min(0.06 * s, 0.12)),
-		InputFocused = BlendColor(Color3.fromRGB(19, 21, 29), Accent, 0.15),
-		InputIndicator = BlendColor(Color3.fromRGB(68, 73, 88), Accent, 0.28),
+		DropdownFrame = Field,
+		DropdownHolder = Card,
+		DropdownBorder = Rim,
+		DropdownOption = Selected,
+		Keybind = Field,
+		Input = Field,
+		InputFocused = Selected,
+		InputIndicator = Line,
 		InputIndicatorFocus = Accent,
 
-		Dialog = BlendColor(Color3.fromRGB(14, 15, 20), Tint, math.min(0.075 * s, 0.15)),
-		DialogHolder = BlendColor(Color3.fromRGB(10, 11, 15), Tint, math.min(0.055 * s, 0.11)),
-		DialogHolderLine = BlendColor(BorderBase, Tint, math.min(0.20 * s, 0.36)),
-		DialogButton = BlendColor(Color3.fromRGB(24, 26, 34), Accent, 0.11),
-		DialogButtonBorder = BlendColor(SoftBorderBase, Accent, math.min(0.24 * b, 0.48)),
-		DialogBorder = BlendColor(SoftBorderBase, Accent, math.min(0.30 * b, 0.58)),
-		DialogInput = BlendColor(Color3.fromRGB(11, 12, 17), Tint, math.min(0.06 * s, 0.12)),
+		Dialog = Card,
+		DialogHolder = Panel,
+		DialogHolderLine = Line,
+		DialogButton = Selected,
+		DialogButtonBorder = Rim,
+		DialogBorder = Line,
+		DialogInput = Field,
 		DialogInputLine = Accent,
 
-		Text = TextWhite,
-		SubText = BlendColor(SubTextGrey, Tint, math.min(0.11 * s, 0.20)),
-		Hover = BlendColor(HoverBase, Accent, 0.16),
+		Text = Text,
+		SubText = Color3.fromRGB(190, 201, 217):Lerp(Tint, 0.04),
+		Hover = Selected,
 		HoverChange = 0.06,
 	}
 end
@@ -138,7 +122,7 @@ local Themes = {
 		Main = Color3.fromHex("0C1422"),
 		Panel = Color3.fromHex("141824"),
 		Border = Color3.fromHex("3C4558"),
-		Accent = Color3.fromRGB(88, 156, 255),
+		Accent = Color3.fromHex("58C8FA"),
 		Tint = Color3.fromRGB(40, 96, 224),
 		TintScale = 1.05,
 	}),
@@ -147,7 +131,7 @@ local Themes = {
 		Main = Color3.fromHex("0D1A1E"),
 		Panel = Color3.fromHex("101F24"),
 		Border = Color3.fromHex("3D5356"),
-		Accent = Color3.fromRGB(82, 232, 160),
+		Accent = Color3.fromHex("62DFC4"),
 		Tint = Color3.fromRGB(28, 178, 110),
 		TintScale = 1.05,
 	}),
@@ -231,7 +215,7 @@ local Themes = {
 		Main = Color3.fromHex("171323"),
 		Panel = Color3.fromHex("201B30"),
 		Border = Color3.fromHex("514359"),
-		Accent = Color3.fromRGB(184, 144, 255),
+		Accent = Color3.fromHex("BE9BFF"),
 		Tint = Color3.fromRGB(130, 80, 222),
 		TintScale = 1.05,
 	}),
@@ -1075,10 +1059,10 @@ local AddSignal = Creator.AddSignal
 -- No legacy Liquid Glass renderer, refraction, specular, frost overlays, or camera blur.
 local Glass = {
     Radius = {
-        Window = 11,
-        Card = 13,
+        Window = 14,
+        Card = 14,
         Element = 12,
-        Control = 9,
+        Control = 10,
         Chip = 7,
         Pill = 999,
     },
@@ -1345,87 +1329,99 @@ Components.Element = function(Title, Desc, Parent, Hover, Options)
 end
 
 Components.Section = function(Title, Parent)
-	local Section = {}
-
-	-- SortOrder phai la LayoutOrder: neu khong, cac TextButton trung ten se
-	-- xep theo thu tu child -> re-parent khi clear search lam xao tron
+	local Section = { Type = "Section", Collapsed = false }
+	local headerHeight, inset = 38, 9
 	Section.Layout = New("UIListLayout", {
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
 	Section.Container = New("Frame", {
-		Size = UDim2.new(1, 0, 0, 28),
-		Position = UDim2.fromOffset(0, 34),
+		Size = UDim2.new(1, -2 * inset, 0, 0),
+		Position = UDim2.fromOffset(inset, headerHeight),
 		BackgroundTransparency = 1,
-	}, {
-		Section.Layout,
-	})
-
-	local SectionOrder = NextLayoutOrder()
-
-	local AccentBar = New("Frame", {
-		Size = UDim2.fromOffset(3, 14),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromOffset(2, 14),
-		BackgroundTransparency = 0,
-		ThemeTag = {
-			BackgroundColor3 = "Accent",
-		},
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-	})
-
-	local SectionLine = New("Frame", {
-		Size = UDim2.new(1, 0, 0, 1),
-		Position = UDim2.fromOffset(0, 28),
-		BackgroundTransparency = 0.50,
-		BorderSizePixel = 0,
-		ThemeTag = {
-			BackgroundColor3 = "TitleBarLine",
-		},
-	})
+	}, { Section.Layout })
 
 	Section.TitleLabel = New("TextLabel", {
 		RichText = true,
 		Text = Title,
-		TextTransparency = 0,
-		FontFace = Font.new("rbxassetid://12187365364", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal),
-		TextSize = 15,
-		TextXAlignment = "Left",
-		TextYAlignment = "Center",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.new(1, -16, 0, 20),
-		Position = UDim2.fromOffset(12, 14),
-		AutoLocalize = false,
-		ThemeTag = {
-			TextColor3 = "Accent",
-		},
+		TextSize = 14,
+		FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -58, 1, 0),
+		ThemeTag = { TextColor3 = "Text" },
 	})
 
-	Section.Root = New("Frame", {
+	local Chevron = New("ImageLabel", {
+		Image = "rbxassetid://10709790948",
+		Rotation = 0,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(15, 15),
+		ThemeTag = { ImageColor3 = "SubText" },
+	})
+	local Header = New("ImageButton", {
+		Name = "SectionHeader",
+		Image = "",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 40),
-		LayoutOrder = SectionOrder,
-		Parent = Parent,
+		Size = UDim2.new(1, 0, 0, headerHeight),
 	}, {
-		AccentBar,
+		New("Frame", {
+			Size = UDim2.fromOffset(3, 14),
+			Position = UDim2.new(0, 12, 0.5, -7),
+			ThemeTag = { BackgroundColor3 = "Accent" },
+		}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 		Section.TitleLabel,
-		SectionLine,
+		Chevron,
+	})
+
+	local Order = NextLayoutOrder()
+	Section.Root = New("Frame", {
+		BackgroundTransparency = 0.18,
+		Size = UDim2.new(1, 0, 0, headerHeight),
+		LayoutOrder = Order,
+		Parent = Parent,
+		ThemeTag = { BackgroundColor3 = "Panel" },
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Card) }),
+		Glass.Rim({ Tag = "Border", Transparency = 0.58 }),
+		Header,
 		Section.Container,
 	})
+	RememberHome(Section.Root, Parent, Order)
 
-	RememberHome(Section.Root, Parent, SectionOrder)
+	local function Resize()
+		local height = Section.Layout.AbsoluteContentSize.Y
+		Section.Container.Size = UDim2.new(1, -2 * inset, 0, height)
+		local body = not Section.Collapsed and height > 0 and height + inset or 0
+		Section.Root.Size = UDim2.new(1, 0, 0, headerHeight + body)
+	end
 
 	function Section:SetTitle(Text)
 		Section.TitleLabel.Text = Text
 	end
 
-	Creator.AddSignal(Section.Layout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
-		Section.Container.Size = UDim2.new(1, 0, 0, Section.Layout.AbsoluteContentSize.Y)
-		Section.Root.Size = UDim2.new(1, 0, 0, Section.Layout.AbsoluteContentSize.Y + 42)
+	function Section:SetCollapsed(Value)
+		Section.Collapsed = Value == true
+		local dropdown = Library.ActiveDropdown
+		if Section.Collapsed and dropdown and dropdown.Elements.Frame:IsDescendantOf(Section.Container) then
+			dropdown:Close()
+		end
+		Section.Container.Visible = not Section.Collapsed
+		TweenService:Create(Chevron, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+			Rotation = Section.Collapsed and -90 or 0,
+		}):Play()
+		Resize()
+	end
+
+	Creator.AddSignal(Header.Activated, function()
+		Section:SetCollapsed(not Section.Collapsed)
 	end)
-	
+	Creator.AddSignal(Section.Layout:GetPropertyChangedSignal("AbsoluteContentSize"), Resize)
+	Resize()
+
 	return Section
 end
 Components.Tab = (function()
@@ -1698,9 +1694,7 @@ Components.Tab = (function()
 		Tab.ScrollFrame = Tab.Container
 
 		function Tab:AddSection(SectionTitle)
-			local Section = { Type = "Section" }
-			local SectionFrame  = Components.Section(SectionTitle, Tab.Container)
-			Section.Container   = SectionFrame.Container
+			local Section = Components.Section(SectionTitle, Tab.Container)
 			Section.ScrollFrame = Tab.Container
 			setmetatable(Section, Elements)
 			return Section
@@ -1740,6 +1734,7 @@ Components.Tab = (function()
 			return
 		end
 
+		if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 		TabModule.SelectedTab = Tab
 
 		-- neu dang search thi xoa search de tra element ve cho cu
@@ -1981,6 +1976,7 @@ Components.Dialog = (function()
 		local RootMotor, RootTransparency = Creator.SpringMotor(1, NewDialog.Root, "GroupTransparency")
 
 		function NewDialog:Open()
+			if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 			Library.DialogOpen = true
 			NewDialog.Scale.Scale = 1.08
 			TintTransparency(0.42)
@@ -2033,51 +2029,49 @@ Components.Dialog = (function()
 end)()
 Components.Notification = (function()
 	local Spring = Flipper.Spring.new
-	local Instant = Flipper.Instant.new
 	local New = Creator.New
 
 	local Notification = {}
 
 	function Notification:Init(GUI)
 		Notification.Holder = New("Frame", {
-			Position = UDim2.new(1, -24, 1, -24),
-			Size = UDim2.new(0, 328, 1, -24),
+			Name = "Notifications",
+			ZIndex = 40,
+			Position = UDim2.new(1, -16, 1, -16),
+			Size = UDim2.new(1, -32, 1, -32),
 			AnchorPoint = Vector2.new(1, 1),
 			BackgroundTransparency = 1,
 			Parent = GUI,
 		}, {
+			New("UISizeConstraint", { MaxSize = Vector2.new(352, math.huge) }),
 			New("UIListLayout", {
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				VerticalAlignment = Enum.VerticalAlignment.Bottom,
-				Padding = UDim.new(0, 12),
+				Padding = UDim.new(0, 8),
 			}),
 		})
 	end
 
 	function Notification:New(Config)
-		Config.Title = Config.Title or "Title"
-		Config.Content = Config.Content or "Content"
-		Config.SubContent = Config.SubContent or ""
-		Config.Duration = Config.Duration or nil
-		Config.Buttons = Config.Buttons or {}
+		Config = Config or {}
+		local duration = tonumber(Config.Duration)
 		local NewNotification = {
 			Closed = false,
 		}
 
 
 		NewNotification.Title = New("TextLabel", {
-			Position = UDim2.new(0, 16, 0, 14),
-			Text = Config.Title,
+			Position = UDim2.fromOffset(24, 12),
+			Text = Config.Title or "Notification",
 			RichText = true,
 			TextColor3 = Color3.fromRGB(255, 255, 255),
 			TextTransparency = 0,
 			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal),
-			TextSize = 14,
-			TextXAlignment = "Left",
-			TextYAlignment = "Center",
-			Size = UDim2.new(1, -54, 0, 18),
-			TextWrapped = true,
+			TextSize = 15,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Center,
+			Size = UDim2.new(1, -74, 0, 22),
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			BackgroundTransparency = 1,
 			AutoLocalize = false,
@@ -2088,7 +2082,8 @@ Components.Notification = (function()
 
 		NewNotification.ContentLabel = New("TextLabel", {
 			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
-			Text = Config.Content,
+			Text = Config.Content or "",
+			LayoutOrder = 1,
 			TextColor3 = Color3.fromRGB(240, 240, 240),
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -2105,7 +2100,8 @@ Components.Notification = (function()
 
 		NewNotification.SubContentLabel = New("TextLabel", {
 			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
-			Text = Config.SubContent,
+			Text = Config.SubContent or "",
+			LayoutOrder = 2,
 			TextColor3 = Color3.fromRGB(240, 240, 240),
 			TextSize = 12,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -2124,8 +2120,7 @@ Components.Notification = (function()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(16, 38),
-			Size = UDim2.new(1, -32, 0, 0),
+			Size = UDim2.new(1, -8, 0, 0),
 		}, {
 			New("UIListLayout", {
 				SortOrder = Enum.SortOrder.LayoutOrder,
@@ -2136,13 +2131,25 @@ Components.Notification = (function()
 			NewNotification.SubContentLabel,
 		})
 
+		local Body = New("ScrollingFrame", {
+			Name = "NotificationBody",
+			Position = UDim2.fromOffset(16, 40),
+			Size = UDim2.new(1, -28, 0, 0),
+			BackgroundTransparency = 1,
+			ScrollBarThickness = 3,
+			ScrollBarImageTransparency = 0.45,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			CanvasSize = UDim2.fromOffset(0, 0),
+			ThemeTag = { ScrollBarImageColor3 = "SubText" },
+		}, { NewNotification.LabelHolder })
+
 		NewNotification.CloseButton = New("TextButton", {
 			Text = "",
-			Position = UDim2.new(1, -12, 0, 11),
-			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.new(1, -8, 0, 6),
+			Size = UDim2.fromOffset(32, 32),
 			AnchorPoint = Vector2.new(1, 0),
-			BackgroundTransparency = 0.45,
-			ThemeTag = { BackgroundColor3 = "Element" },
+			BackgroundTransparency = 0.18,
+			ThemeTag = { BackgroundColor3 = "DropdownFrame" },
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Chip) }),
 			New("ImageLabel", {
@@ -2159,8 +2166,8 @@ Components.Notification = (function()
 
 
 		NewNotification.AccentBar = New("Frame", {
-		    Size = UDim2.new(0, 3, 1, -24),
-		    Position = UDim2.fromOffset(0, 12),
+		    Size = UDim2.fromOffset(4, 12),
+		    Position = UDim2.fromOffset(13, 17),
 		    BackgroundTransparency = 0,
 		    BorderSizePixel = 0,
 		    ZIndex = 3,
@@ -2170,36 +2177,26 @@ Components.Notification = (function()
 		})
 
 		NewNotification.Root = New("Frame", {
-		    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		    BackgroundTransparency = 0.04,
+		    BackgroundTransparency = 0.06,
 		    Size = UDim2.new(1, 0, 1, 0),
 		    Position = UDim2.fromScale(1, 0),
 		    ZIndex = 2,
-		    ThemeTag = { BackgroundColor3 = "DarkGlassMain" },
+		    ThemeTag = { BackgroundColor3 = "Element" },
 		}, {
 		    New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Card) }),
-		    New("UIGradient", {
-		        Rotation = 115,
-		        ThemeTag = { Color = "DarkGlassGradient" },
-		    }),
-		    Glass.Rim({ Transparency = 0.22, Mode = Enum.ApplyStrokeMode.Contextual }),
+		    Glass.Rim({ Tag = "Border", Transparency = 0.34 }),
 		    NewNotification.AccentBar,
 		    NewNotification.Title,
 		    NewNotification.CloseButton,
-		    NewNotification.LabelHolder,
+		    Body,
 		})
 
-		if Config.Content == "" then
-			NewNotification.ContentLabel.Visible = false
-		end
-
-		if Config.SubContent == "" then
-			NewNotification.SubContentLabel.Visible = false
-		end
+		NewNotification.ContentLabel.Visible = NewNotification.ContentLabel.Text ~= ""
+		NewNotification.SubContentLabel.Visible = NewNotification.SubContentLabel.Text ~= ""
 
 		NewNotification.Holder = New("Frame", {
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 200),
+			Size = UDim2.new(1, 0, 0, 46),
 			Parent = Notification.Holder,
 		}, {
 			NewNotification.Root,
@@ -2214,21 +2211,23 @@ Components.Notification = (function()
 			NewNotification.Root.Position = UDim2.new(Values.Scale, Values.Offset, 0, 0)
 		end)
 
-		Creator.AddSignal(NewNotification.CloseButton.MouseButton1Click, function()
+		NewNotification.CloseButton.Activated:Connect(function()
 			NewNotification:Close()
 		end)
 
-		Creator.AddSignal(NewNotification.LabelHolder:GetPropertyChangedSignal("AbsoluteSize"), function()
-			if not NewNotification.Closed then
-				local ContentSize = math.max(NewNotification.LabelHolder.AbsoluteSize.Y, 14)
-				NewNotification.Holder.Size = UDim2.new(1, 0, 0, 54 + ContentSize)
-			end
-		end)
+		local function Resize()
+			local content = NewNotification.LabelHolder.AbsoluteSize.Y
+			local visible = math.min(content, math.max(20, math.floor(Notification.Holder.AbsoluteSize.Y * 0.42) - 52))
+			Body.CanvasSize = UDim2.fromOffset(0, content)
+			Body.Size = UDim2.new(1, -28, 0, visible)
+			Body.ScrollingEnabled = content > visible
+			NewNotification.Holder.Size = UDim2.new(1, 0, 0, content > 0 and 52 + visible or 46)
+		end
+		NewNotification.LabelHolder:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
+		local viewportChanged = Notification.Holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
 
 		function NewNotification:Open()
-			local ContentSize = math.max(NewNotification.LabelHolder.AbsoluteSize.Y, 14)
-			NewNotification.Holder.Size = UDim2.new(1, 0, 0, 54 + ContentSize)
-
+			Resize()
 			RootMotor:setGoal({
 				Scale = Spring(0, { frequency = 5 }),
 				Offset = Spring(0, { frequency = 5 }),
@@ -2238,6 +2237,7 @@ Components.Notification = (function()
 		function NewNotification:Close()
 			if not NewNotification.Closed then
 				NewNotification.Closed = true
+				viewportChanged:Disconnect()
 				task.spawn(function()
 					RootMotor:setGoal({
 						Scale = Spring(1, { frequency = 5 }),
@@ -2250,8 +2250,8 @@ Components.Notification = (function()
 		end
 
 		NewNotification:Open()
-		if Config.Duration then
-			task.delay(Config.Duration, function()
+		if duration and duration >= 0 then
+			task.delay(duration, function()
 				NewNotification:Close()
 			end)
 		end
@@ -3520,7 +3520,7 @@ ElementsTable.Dropdown = (function()
 	function Element:New(Idx, Config)
 
 		local Dropdown = {
-			Values = Config.Values,
+			Values = Config.Values or {},
 			Value = Config.Default,
 			Multi = Config.Multi,
 			Buttons = {},
@@ -3557,7 +3557,6 @@ ElementsTable.Dropdown = (function()
 		end
 
 		local DropdownFrame = Components.Element(Config.Title, Config.Description, self.Container, false, Config)
-		DropdownFrame:SetRightMargin(192)
 
 		Dropdown.SetTitle = DropdownFrame.SetTitle
 		Dropdown.SetDesc = DropdownFrame.SetDesc
@@ -3590,22 +3589,15 @@ ElementsTable.Dropdown = (function()
 			AnchorPoint     = Vector2.new(1, 0.5),
 			Position        = UDim2.new(1, -8, 0.5, 0),
 			BackgroundTransparency = 1,
-			Rotation        = 90,
+			Rotation        = 0,
 			ThemeTag        = { ImageColor3 = "SubText" },
 		})
 
-		local DropdownUnderline = New("Frame", {
-			Name            = "DropdownUnderline",
-			Size            = UDim2.new(1, -Glass.Radius.Control * 2, 0, 1),
-			AnchorPoint     = Vector2.new(0, 1),
-			Position        = UDim2.new(0, Glass.Radius.Control, 1, -1),
-			BackgroundTransparency = 0.45,
-			Interactable    = false,
-			ThemeTag        = { BackgroundColor3 = "InElementBorder" },
-		})
+		local TriggerBorder = Glass.Rim({ Tag = "DropdownBorder", Transparency = 0.48 })
 
 		local DropdownInner = New("TextButton", {
-			Size            = UDim2.fromOffset(168, 32),
+			Name            = "DropdownTrigger",
+			Size            = UDim2.fromOffset(154, 32),
 			Position        = UDim2.new(1, -14, 0.5, 0),
 			AnchorPoint     = Vector2.new(1, 0.5),
 			BackgroundTransparency = 0.06,
@@ -3615,25 +3607,27 @@ ElementsTable.Dropdown = (function()
 			ThemeTag        = { BackgroundColor3 = "DropdownFrame" },
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Control) }),
-			Glass.Rim({ Transparency = 0.30, Tag = "InElementBorder" }),
-			DropdownUnderline,
+			TriggerBorder,
 			DropdownIco,
 			DropdownDisplay,
 		})
 
-		-- focus/open: underline brightens
-		local TI_UL = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		local DropdownHoverMotor, SetDropdownHover = Creator.SpringMotor(0.06, DropdownInner, "BackgroundTransparency")
-		Creator.AddSignal(DropdownInner.MouseEnter, function()
-			SetDropdownHover(0.01)
-			TweenService:Create(DropdownUnderline, TI_UL, { BackgroundTransparency = 0.15 }):Play()
-		end)
-		Creator.AddSignal(DropdownInner.MouseLeave, function()
-			SetDropdownHover(0.06)
-			TweenService:Create(DropdownUnderline, TI_UL, {
-				BackgroundTransparency = Dropdown.Opened and 0 or 0.45
+		local function ResizeTrigger()
+			local width = math.clamp(math.floor(DropdownFrame.Frame.AbsoluteSize.X * 0.43), 72, 174)
+			DropdownInner.Size = UDim2.fromOffset(width, 32)
+			DropdownFrame:SetRightMargin(width + 24)
+		end
+		Creator.AddSignal(DropdownFrame.Frame:GetPropertyChangedSignal("AbsoluteSize"), ResizeTrigger)
+		ResizeTrigger()
+
+		local TriggerTween = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local function ShowTriggerState(hover)
+			TweenService:Create(TriggerBorder, TriggerTween, {
+				Transparency = Dropdown.Opened and 0.08 or (hover and 0.24 or 0.48),
 			}):Play()
-		end)
+		end
+		Creator.AddSignal(DropdownInner.MouseEnter, function() ShowTriggerState(true) end)
+		Creator.AddSignal(DropdownInner.MouseLeave, function() ShowTriggerState(false) end)
 
 		local ClearButton
 		if Dropdown.Multi then
@@ -3704,8 +3698,9 @@ ElementsTable.Dropdown = (function()
 			end)
 		end
 
+		local rowHeight, rowGap = 34, 4
 		local DropdownListLayout = New("UIListLayout", {
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, rowGap),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 
@@ -3805,8 +3800,8 @@ ElementsTable.Dropdown = (function()
 		})
 
 		local DropdownHolderFrame = New("Frame", {
-		    Size             = UDim2.fromScale(1, 0.6),
-		    BackgroundTransparency = 0.02,
+		    Size             = UDim2.fromScale(1, 1),
+		    BackgroundTransparency = 0.05,
 		    ClipsDescendants = true,
 		    ZIndex           = 2,
 		    ThemeTag         = { BackgroundColor3 = "DropdownHolder" },
@@ -3814,7 +3809,7 @@ ElementsTable.Dropdown = (function()
 		    New("UICorner", {
 		        CornerRadius = UDim.new(0, Glass.Radius.Card),
 		    }),
-		    Glass.Rim({ Transparency = 0.20, Tag = "DropdownBorder" }),
+		    Glass.Rim({ Transparency = 0.36, Tag = "DropdownBorder" }),
 		    SearchBase,
 		    DropdownScrollFrame,
 		})
@@ -3828,14 +3823,24 @@ ElementsTable.Dropdown = (function()
 
 		local DropdownHolderCanvas = New("Frame", {
 		    BackgroundTransparency = 1,
-		    Size             = UDim2.fromOffset(210, 300),
+		    Name             = "DropdownPopup",
+		    ZIndex           = 30,
+		    Size             = UDim2.fromOffset(208, 52),
 		    Parent           = Library.GUI,
 		    Visible          = false,
 		}, {
 			DropdownHolderFrame,
-			New("UISizeConstraint", {
-				MinSize = Vector2.new(205, 0),
-			}),
+		})
+
+		local EmptyLabel = New("TextLabel", {
+			Name = "EmptyState",
+			Text = "No options",
+			TextSize = 13,
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
+			Size = UDim2.new(1, -12, 0, rowHeight),
+			Visible = false,
+			ThemeTag = { TextColor3 = "SubText" },
+			Parent = DropdownHolderFrame,
 		})
 
 		-- Loading indicator frame with better styling
@@ -3850,7 +3855,7 @@ ElementsTable.Dropdown = (function()
 		}, {
 			New("TextLabel", {
 				FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
-				Text = "📦 Loading more items...",
+				Text = "Loading…",
 				TextColor3 = Color3.fromRGB(150, 150, 150),
 				TextSize = 12,
 				TextXAlignment = Enum.TextXAlignment.Center,
@@ -3866,57 +3871,40 @@ ElementsTable.Dropdown = (function()
 
 		table.insert(Library.OpenFrames, DropdownHolderCanvas)
 
-        local MAX_DROPDOWN_ITEMS = 6
-
-        local function ComputePopupWidth()
-            local maxText = 0
-            for _, val in ipairs(Dropdown.Values or {}) do
-                local bounds = TextService:GetTextSize(
-                    tostring(val),
-                    13,
-                    Enum.Font.GothamMedium,
-                    Vector2.new(math.huge, math.huge)
-                )
-                if bounds.X > maxText then
-                    maxText = bounds.X
-                end
-            end
-            return math.clamp(maxText + 56, 205, 290)
-        end
-
-        local ListSizeX = ComputePopupWidth()
-
-        local function RecalculateListPosition()
-            local vp = Camera.ViewportSize
-            local popupW = math.max(DropdownHolderCanvas.AbsoluteSize.X, ListSizeX)
-            local popupH = DropdownHolderCanvas.AbsoluteSize.Y
-
-            local rightX = DropdownInner.AbsolutePosition.X + DropdownInner.AbsoluteSize.X + 12
-            local baseX = rightX
-            if rightX + popupW > vp.X - 8 then
-                baseX = DropdownInner.AbsolutePosition.X - popupW - 10
-            end
-            baseX = math.clamp(baseX, 8, math.max(8, vp.X - popupW - 8))
-
-            local baseY = DropdownInner.AbsolutePosition.Y - 4
-            if baseY + popupH > vp.Y - 8 then
-                baseY = vp.Y - popupH - 8
-            end
-            baseY = math.max(8, baseY)
-
-            DropdownHolderCanvas.Position = UDim2.fromOffset(baseX, baseY)
-        end
-
-		local function RecalculateListSize()
-			ListSizeX = ComputePopupWidth()
-			local searchOffset = (Dropdown.Searchable or Dropdown.Multi) and 48 or 0
-			local maxHeight = (42 * MAX_DROPDOWN_ITEMS) + searchOffset + 12
-			if #Dropdown.Values > MAX_DROPDOWN_ITEMS then
-				DropdownHolderCanvas.Size = UDim2.fromOffset(ListSizeX, maxHeight)
-			else
-				local contentH = math.max(DropdownListLayout.AbsoluteContentSize.Y, #Dropdown.Values * 42)
-				DropdownHolderCanvas.Size = UDim2.fromOffset(ListSizeX, math.min(contentH + 22 + searchOffset, maxHeight))
+		local function ComputePopupWidth()
+			local width = 196
+			for _, value in ipairs(Dropdown.Values) do
+				local bounds = TextService:GetTextSize(tostring(value), 13, Enum.Font.GothamMedium, Vector2.new(320, math.huge))
+				width = math.max(width, math.min(320, bounds.X + 48))
+				if width >= 320 then break end
 			end
+			return width
+		end
+
+		local preferredWidth, matchCount = 196, nil
+		local function LayoutPopup()
+			local screen = Library.GUI.AbsoluteSize
+			local origin = DropdownInner.AbsolutePosition - Library.GUI.AbsolutePosition
+			local trigger = DropdownInner.AbsoluteSize
+			local width = math.min(math.max(preferredWidth, trigger.X), math.max(1, screen.X - 16))
+			local count = matchCount or #Dropdown.Values
+			local rows = math.clamp(count, 1, 6)
+			local hasTools = Dropdown.Searchable or (ClearButton and ClearButton.Visible)
+			local top = hasTools and 48 or 8
+			local wanted = top + rows * rowHeight + (rows - 1) * rowGap + 10
+			local below = math.max(0, screen.Y - 8 - (origin.Y + trigger.Y + 5))
+			local above = math.max(0, origin.Y - 13)
+			local upwards = below < wanted and above > below
+			local height = math.min(wanted, math.max(1, screen.Y - 16), math.max(top + rowHeight + 10, upwards and above or below))
+			local x = math.clamp(origin.X + trigger.X - width, 8, math.max(8, screen.X - width - 8))
+			local y = upwards and origin.Y - height - 5 or origin.Y + trigger.Y + 5
+			DropdownHolderCanvas.Size = UDim2.fromOffset(width, height)
+			DropdownHolderCanvas.Position = UDim2.fromOffset(x, math.clamp(y, 8, math.max(8, screen.Y - height - 8)))
+			DropdownScrollFrame.Position = UDim2.fromOffset(6, top)
+			DropdownScrollFrame.Size = UDim2.new(1, -12, 1, -top - 6)
+			EmptyLabel.Position = UDim2.fromOffset(6, top)
+			EmptyLabel.Visible = count == 0
+			EmptyLabel.Text = matchCount ~= nil and "No matches" or "No options"
 		end
 
 		local function RecalculateCanvasSize()
@@ -3929,12 +3917,11 @@ ElementsTable.Dropdown = (function()
 
 		Creator.AddSignal(DropdownListLayout:GetPropertyChangedSignal("AbsoluteContentSize"), RecalculateCanvasSize)
 
-		RecalculateListSize()
-		RecalculateListPosition()
+		LayoutPopup()
 
 		Creator.AddSignal(DropdownInner:GetPropertyChangedSignal("AbsolutePosition"), function()
 			if Dropdown.Opened then
-				RecalculateListPosition()
+				LayoutPopup()
 			end
 		end)
 
@@ -3958,63 +3945,38 @@ ElementsTable.Dropdown = (function()
 			end
 		end)
 
-		Creator.AddSignal(DropdownSearch:GetPropertyChangedSignal("Text"), function()
-			local Text = DropdownSearch.Text:lower()
-			if Text ~= "" and Dropdown.LoadedItems < #Dropdown.Values and not Dropdown.IsLoadingBatch then
-				Dropdown:LoadAllItems()
+		local function FilterOptions()
+			local query = DropdownSearch.Text:lower()
+			if query ~= "" then Dropdown:LoadAllItems() end
+			local matches = 0
+			for button in pairs(Dropdown.Buttons) do
+				button.Visible = query == "" or button.ButtonLabel.Text:lower():find(query, 1, true) ~= nil
+				if button.Visible then matches += 1 end
 			end
+			matchCount = query ~= "" and matches or nil
+			DropdownScrollFrame.CanvasPosition = Vector2.new(0, 0)
+			RecalculateCanvasSize()
+			LayoutPopup()
+		end
+		Creator.AddSignal(DropdownSearch:GetPropertyChangedSignal("Text"), FilterOptions)
 
-			for _, Element in ipairs(DropdownScrollFrame:GetChildren()) do
-				local Label = Element:FindFirstChild("ButtonLabel")
-				if Label and Element.Name ~= "LoadingIndicator" then
-					Element.Visible = Text == ""
-						or Label.Text:lower():find(Text, 1, true) ~= nil
+		local function Contains(frame, point)
+			local pos, size = frame.AbsolutePosition, frame.AbsoluteSize
+			return point.X >= pos.X and point.X <= pos.X + size.X
+				and point.Y >= pos.Y and point.Y <= pos.Y + size.Y
+		end
+		local function HandleOutsideInput(input)
+			if not Dropdown.Opened then return end
+			if input.KeyCode == Enum.KeyCode.Escape then
+				Dropdown:Close()
+			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if not Contains(DropdownInner, input.Position) and not Contains(DropdownHolderCanvas, input.Position) then
+					Dropdown:Close()
 				end
 			end
+		end
 
-			RecalculateListSize()
-			RecalculateListPosition()
-		end)
-
-		Creator.AddSignal(UserInputService.InputBegan, function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-
-                if not Dropdown.Opened then return end
-
-                local pos = input.Position
-                local inDropdownInner = DropdownInner.AbsolutePosition.X <= pos.X
-                    and pos.X <= DropdownInner.AbsolutePosition.X + DropdownInner.AbsoluteSize.X
-                    and DropdownInner.AbsolutePosition.Y <= pos.Y
-                    and pos.Y <= DropdownInner.AbsolutePosition.Y + DropdownInner.AbsoluteSize.Y
-
-                local inDropdownHolder = DropdownHolderFrame.AbsolutePosition.X <= pos.X
-                    and pos.X <= DropdownHolderFrame.AbsolutePosition.X + DropdownHolderFrame.AbsoluteSize.X
-                    and (DropdownHolderFrame.AbsolutePosition.Y - 21) <= pos.Y
-                    and pos.Y <= DropdownHolderFrame.AbsolutePosition.Y + DropdownHolderFrame.AbsoluteSize.Y
-
-                local inSearchBox = false
-                if SearchBase.Visible then
-                    inSearchBox = SearchBase.AbsolutePosition.X <= pos.X
-                        and pos.X <= SearchBase.AbsolutePosition.X + SearchBase.AbsoluteSize.X
-                        and SearchBase.AbsolutePosition.Y <= pos.Y
-                        and pos.Y <= SearchBase.AbsolutePosition.Y + SearchBase.AbsoluteSize.Y
-                end
-
-                local inClearButton = false
-                if ClearButton and ClearButton.Visible then
-                    inClearButton = ClearButton.AbsolutePosition.X <= pos.X
-                        and pos.X <= ClearButton.AbsolutePosition.X + ClearButton.AbsoluteSize.X
-                        and ClearButton.AbsolutePosition.Y <= pos.Y
-                        and pos.Y <= ClearButton.AbsolutePosition.Y + ClearButton.AbsoluteSize.Y
-                end
-
-                if not inDropdownInner and not inDropdownHolder and not inSearchBox and not inClearButton then
-                    Dropdown:Close() -- เรียกใช้ Close() ที่จะซ่อนปุ่มกากบาท
-                end
-            end
-        end)
-
-        Creator.AddSignal(DropdownInner.MouseButton1Click, function()
+		Creator.AddSignal(DropdownInner.Activated, function()
 			if Dropdown.Opened then
 				Dropdown:Close()
 				return
@@ -4022,65 +3984,64 @@ ElementsTable.Dropdown = (function()
 			Dropdown:Open()
 		end)
 
-		local ScrollFrame = self.ScrollFrame
-		function Dropdown:Open()    
+		local ScrollFrame, scrollWasEnabled
+		local viewportChanged, outsideInput
+		function Dropdown:Open()
+			if Dropdown.Opened then return end
+			if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
+			Library.ActiveDropdown = Dropdown
 			Dropdown.Opened = true
-			local hasTop = Dropdown.Searchable or Dropdown.Multi
-			if Dropdown.Searchable then
-				SearchBase.Visible = true
+			ScrollFrame = DropdownInner:FindFirstAncestorWhichIsA("ScrollingFrame")
+			if ScrollFrame then
+				scrollWasEnabled = ScrollFrame.ScrollingEnabled
+				ScrollFrame.ScrollingEnabled = false
 			end
-			if ClearButton and Dropdown.Multi then
-				local has = false
-				for _ in pairs(Dropdown.Value) do has = true break end
-				ClearButton.Visible = has
-			end
-			DropdownScrollFrame.Position = UDim2.fromOffset(6, hasTop and 48 or 8)
-			DropdownScrollFrame.Size = UDim2.new(1, -12, 1, hasTop and -54 or -16)
-
-			ScrollFrame.ScrollingEnabled = false
+			preferredWidth = ComputePopupWidth()
+			outsideInput = UserInputService.InputBegan:Connect(HandleOutsideInput)
+			Dropdown:Display()
+			viewportChanged = Library.GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(LayoutPopup)
 			DropdownHolderCanvas.Visible = true
 
 			if Dropdown.LoadedItems == 0 and #Dropdown.Values > 0 then
 				Dropdown:LoadNextBatch()
 			end
 
-			RecalculateListSize()
-			RecalculateListPosition()
+			LayoutPopup()
 
-			-- minimal: fade in + slight scale from 0.97 → 1
-			DropdownHolderFrame.Size = UDim2.fromScale(1, 0)
+			DropdownHolderFrame.Size = UDim2.fromScale(1, 0.94)
 			TweenService:Create(DropdownHolderFrame,
-				TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+				TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 				{ Size = UDim2.fromScale(1, 1) }
 			):Play()
 			TweenService:Create(DropdownIco,
 				TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-				{ Rotation = -90 }
+				{ Rotation = 180 }
 			):Play()
-			TweenService:Create(DropdownUnderline, TI_UL,
-				{ BackgroundTransparency = 0 }):Play()
+			ShowTriggerState(false)
 		end
 
 		function Dropdown:Close()
+			if not Dropdown.Opened then return end
 			Dropdown.Opened = false
+			Library.ActiveDropdown = nil
+			viewportChanged:Disconnect()
+			outsideInput:Disconnect()
 			if ClearButton then
 				ClearButton.Visible = false
 			end
-			ScrollFrame.ScrollingEnabled = true
+			if ScrollFrame then ScrollFrame.ScrollingEnabled = scrollWasEnabled end
 			DropdownDisplay.Interactable = false
-			DropdownHolderFrame.Size = UDim2.fromScale(1, 0.6)
 			DropdownHolderCanvas.Visible = false
 			TweenService:Create(
 				DropdownIco,
 				TweenInfo.new(0.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ Rotation = 90 }
+				{ Rotation = 0 }
 			):Play()
 			DropdownSearch:ReleaseFocus(false)
 			if DropdownSearch.Text ~= "" then
 				DropdownSearch.Text = ""
 			end
-			TweenService:Create(DropdownUnderline, TI_UL,
-				{ BackgroundTransparency = 0.45 }):Play()
+			ShowTriggerState(false)
 			Dropdown:Display()
 		end
 
@@ -4109,6 +4070,7 @@ ElementsTable.Dropdown = (function()
 				end
 				if ClearButton then
 					ClearButton.Visible = Dropdown.Opened and total > 0
+					if Dropdown.Opened then LayoutPopup() end
 				end
 			else
 				Str = Dropdown.Value ~= nil and tostring(Dropdown.Value) or ""
@@ -4152,21 +4114,6 @@ ElementsTable.Dropdown = (function()
 
 			local Table = {}
 
-			-- accent bar ซ้าย
-			local ButtonAccent = New("Frame", {
-				Size             = UDim2.new(0, 3, 0, 0),
-				AnchorPoint      = Vector2.new(0, 0.5),
-				Position         = UDim2.new(0, 0, 0.5, 0),
-				BackgroundTransparency = 1,
-				ThemeTag         = { BackgroundColor3 = "Accent" },
-			}, {
-				New("UICorner", { CornerRadius = UDim.new(0, 2) }),
-			})
-
-			-- Gloss = false: ca 2 thanh nay an/hien bang tween
-			-- BackgroundTransparency, nen chi duoc dung UIGradient (thuoc tinh
-			-- cua chinh frame) - frame bong rieng se khong mo theo.
-
 			local ButtonLabel = New("TextLabel", {
 				FontFace         = Font.new("rbxasset://fonts/families/GothamSSm.json"),
 				Text             = tostring(Value),
@@ -4174,25 +4121,23 @@ ElementsTable.Dropdown = (function()
 				TextSize         = 13,
 				TextXAlignment   = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				AutomaticSize    = Enum.AutomaticSize.Y,
-				Size             = UDim2.new(1, -28, 1, 0),
+				TextTruncate     = Enum.TextTruncate.AtEnd,
+				Size             = UDim2.new(1, -38, 1, 0),
 				Position         = UDim2.fromOffset(14, 0),
 				Name             = "ButtonLabel",
 				AutoLocalize     = false,
 				ThemeTag         = { TextColor3 = "Text" },
 			})
 
-			local SelectDot = New("Frame", {
-				Size             = UDim2.fromOffset(6, 6),
-				AnchorPoint      = Vector2.new(1, 0.5),
-				Position         = UDim2.new(1, -10, 0.5, 0),
-				BackgroundTransparency = 1,
-				ThemeTag         = { BackgroundColor3 = "Accent" },
-			}, {
-				New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			local Checkmark = New("ImageLabel", {
+				Name = "Selected",
+				Image = "rbxassetid://10709790644",
+				Size = UDim2.fromOffset(15, 15),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				ImageTransparency = 1,
+				ThemeTag = { ImageColor3 = "Accent" },
 			})
-
-
 
 			local ButtonStroke = New("UIStroke", {
 				Thickness       = 1,
@@ -4203,7 +4148,7 @@ ElementsTable.Dropdown = (function()
 			})
 
 			local Button = New("TextButton", {
-				Size             = UDim2.new(1, -2, 0, 36),
+				Size             = UDim2.new(1, -2, 0, rowHeight),
 				BackgroundTransparency = 1,
 				ZIndex           = 23,
 				Text             = "",
@@ -4213,9 +4158,8 @@ ElementsTable.Dropdown = (function()
 			}, {
 				New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Control) }),
 				ButtonStroke,
-				ButtonAccent,
 				ButtonLabel,
-				SelectDot,
+				Checkmark,
 			})
 
 			local Selected
@@ -4234,13 +4178,7 @@ ElementsTable.Dropdown = (function()
 				TweenService:Create(ButtonStroke, TI, {
 					Transparency = sel and 0.30 or 1,
 				}):Play()
-				TweenService:Create(ButtonAccent, TI, {
-					BackgroundTransparency = sel and 0 or 1,
-					Size = sel and UDim2.new(0, 3, 0.5, 0) or UDim2.new(0, 3, 0, 0),
-				}):Play()
-				TweenService:Create(SelectDot, TI, {
-					BackgroundTransparency = sel and 0 or 1,
-				}):Play()
+				TweenService:Create(Checkmark, TI, { ImageTransparency = sel and 0 or 1 }):Play()
 				TweenService:Create(ButtonLabel, TI, {
 					TextTransparency = 0,
 				}):Play()
@@ -4298,7 +4236,7 @@ ElementsTable.Dropdown = (function()
 				end
 
 				if ActiveCount == 1 and not Try and not Config.AllowNull then
-					-- block deselect last
+					if not Config.Multi then Dropdown:Close() end
 				else
 					if Config.Multi then
 						Selected = Try
@@ -4312,6 +4250,7 @@ ElementsTable.Dropdown = (function()
 					end
 					Table:UpdateButton()
 					Dropdown:Display()
+					if not Config.Multi then Dropdown:Close() end
 					Library:SafeCallback(Dropdown.Callback, Dropdown.Value)
 					Library:SafeCallback(Dropdown.Changed,  Dropdown.Value)
 				end
@@ -4355,9 +4294,8 @@ ElementsTable.Dropdown = (function()
 			end
 
 			RecalculateCanvasSize()
-			RecalculateListSize()
-			RecalculateListPosition()
 			Dropdown:Display()
+			if Dropdown.Opened then FilterOptions() else LayoutPopup() end
 		end
 
 		function Dropdown:LoadNextBatch(maxCount)
@@ -4386,8 +4324,7 @@ ElementsTable.Dropdown = (function()
 			LoadingIndicator.Visible = false
 
 			RecalculateCanvasSize()
-			RecalculateListSize()
-			RecalculateListPosition()
+			LayoutPopup()
 			Dropdown:Display()
 		end
 
@@ -4403,7 +4340,12 @@ ElementsTable.Dropdown = (function()
 			Dropdown.LoadedIndices = {}
 			Dropdown.NextLoadIndex = 1
 			DropdownScrollFrame.CanvasSize = UDim2.fromOffset(0, 0)
-			RecalculateListSize()
+			if Dropdown.Opened then
+				Dropdown:LoadNextBatch()
+				FilterOptions()
+			else
+				LayoutPopup()
+			end
 		end
 
 		function Dropdown:SetValues(NewValues)
@@ -4411,6 +4353,7 @@ ElementsTable.Dropdown = (function()
 				Dropdown.Values = NewValues
 			end
 
+			if Dropdown.Opened then preferredWidth = ComputePopupWidth() end
 			Dropdown:BuildDropdownList()
 			Dropdown:Display()
 		end
@@ -4470,16 +4413,8 @@ ElementsTable.Dropdown = (function()
 		end
 
 		function Dropdown:Destroy()
-			-- DropdownHolderCanvas / SearchBase / ClearButton duoc parent vao
-			-- Library.GUI (khong phai vao element) de noi len tren moi thu, nen
-			-- xoa element KHONG xoa chung. Truoc day chung o lai trong GUI mai
-			-- mai: goi Destroy nhieu lan (vd rebuild tab) la ro ri that su, va
-			-- panel cu van hien ra khi bam dung cho.
+			Dropdown:Close()
 			DropdownHolderCanvas:Destroy()
-			SearchBase:Destroy()
-			if ClearButton then
-				ClearButton:Destroy()
-			end
 
 			-- Bo khoi danh sach frame dang mo (giu tham chieu = giu ca cay con)
 			local Idx2 = table.find(Library.OpenFrames, DropdownHolderCanvas)
@@ -4508,8 +4443,7 @@ ElementsTable.Dropdown = (function()
 				if index then
 					LoadItem(index, value)
 					RecalculateCanvasSize()
-					RecalculateListSize()
-					RecalculateListPosition()
+					LayoutPopup()
 				end
 			end
 		end
@@ -7555,6 +7489,7 @@ end
 
 function Library:Destroy()
 	if Library.Window then
+		if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 		Library.Unloaded = true
 		Creator.Disconnect()
 		-- Icon thu nho o ScreenGui rieng (xem chu thich o Library.MinimizerGUI)
