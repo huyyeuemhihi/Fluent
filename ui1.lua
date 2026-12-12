@@ -1543,7 +1543,7 @@ Components.Dialog = (function()
 			}),
 		})
 
-		local _, TintTransparency = Creator.SpringMotor(1, NewDialog.TintFrame, "BackgroundTransparency", true)
+		local TintMotor, TintTransparency = Creator.SpringMotor(1, NewDialog.TintFrame, "BackgroundTransparency", true)
 
 		NewDialog.ButtonHolder = New("Frame", {
 			Size = UDim2.new(1, -32, 0, 34),
@@ -1628,7 +1628,7 @@ Components.Dialog = (function()
 			return math.clamp(math.min((windowSize.X - 20) / size.X.Offset, (windowSize.Y - 20) / size.Y.Offset), 0.1, 1)
 		end
 
-		local _, RootTransparency = Creator.SpringMotor(1, NewDialog.Root, "GroupTransparency")
+		local RootMotor, RootTransparency = Creator.SpringMotor(1, NewDialog.Root, "GroupTransparency")
 		function NewDialog:Open()
 			if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 			Library.DialogOpen = true
@@ -1647,6 +1647,12 @@ Components.Dialog = (function()
 			NewDialog.Closing = true
 			if NewDialog.Resize then NewDialog.Resize:Disconnect() end
 			Library.DialogOpen = false
+			if NewDialog.CloseImmediately then
+				TintMotor:stop()
+				RootMotor:stop()
+				NewDialog.TintFrame:Destroy()
+				return
+			end
 			TintTransparency(1)
 			RootTransparency(1)
 			Fade(NewDialog.Scale, { Scale = NewDialog.Scale.Scale * 0.95 }, 0.12)
@@ -1686,6 +1692,8 @@ end)()
 -- The preview cards deliberately use their own palette, independent of the current selection.
 function Components.ShowThemes()
 	local dialog = Components.Dialog:Create()
+	-- Remove the picker and its strokes before the new palette is applied.
+	dialog.CloseImmediately = true
 	dialog.Title.Text = "Appearance"
 	dialog.Root.Size = UDim2.fromOffset(428, 280)
 	dialog.ButtonHolderFrame.Visible = false
