@@ -38,6 +38,12 @@ local function AddPalette(name, base, rail, card, field, line, text, muted, star
 			ColorSequenceKeypoint.new(1, main:Lerp(accent, 0.03)),
 		}),
 		SidebarGlassGradient = ColorSequence.new(panel:Lerp(accent, 0.055), panel),
+		-- Tint the header of dark sections and lift it toward the card color in light palettes.
+		SectionGradient = ColorSequence.new(
+			panel:Lerp(light and element or accent, light and 0.38 or 0.055),
+			panel:Lerp(main, light and 0.12 or 0.23)
+		),
+		SectionBorder = border:Lerp(accent, light and 0.24 or 0.18),
 		DarkGlassGradient = tile, DarkGlassBorder = outline, DarkGlassMain = main,
 		DarkGlassGlow = accent, DarkGlassNoise = 1, TitleBarLine = border, Tab = ink,
 		Element = element, ElementBorder = border, InElementBorder = edge,
@@ -1112,7 +1118,7 @@ end
 
 Components.Section = function(Title, Parent)
 	local Section = { Type = "Section", Collapsed = false }
-	local headerHeight, inset = 36, 1
+	local headerHeight, inset = 40, 9
 	Section.Layout = New("UIListLayout", {
 		Padding = UDim.new(0, 7),
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -1127,12 +1133,12 @@ Components.Section = function(Title, Parent)
 	Section.TitleLabel = New("TextLabel", {
 		RichText = true,
 		Text = Title,
-		TextSize = 13,
+		TextSize = 14,
 		FontFace = Face(Enum.FontWeight.Bold),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -56, 1, 0),
+		Position = UDim2.fromOffset(30, 0),
+		Size = UDim2.new(1, -70, 1, 0),
 		ThemeTag = { TextColor3 = "Accent" },
 	})
 
@@ -1140,7 +1146,7 @@ Components.Section = function(Title, Parent)
 		Image = "rbxassetid://10709790948",
 		Rotation = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
+		Position = UDim2.new(1, -15, 0.5, 0),
 		Size = UDim2.fromOffset(15, 15),
 		ThemeTag = { ImageColor3 = "SubText" },
 	})
@@ -1151,24 +1157,34 @@ Components.Section = function(Title, Parent)
 		Size = UDim2.new(1, 0, 0, headerHeight),
 	}, {
 		New("Frame", {
-			Size = UDim2.fromOffset(8, 8), Position = UDim2.new(0, 3, 0.5, -4),
+			Size = UDim2.fromOffset(8, 8), Position = UDim2.new(0, 14, 0.5, -4),
 		}, { Corner(4), Gradient("AccentGradient", 45) }),
 		Section.TitleLabel,
 		Chevron,
 	})
 
 	local Order = NextLayoutOrder()
+	local rim = Glass.Rim({ Tag = "SectionBorder", Transparency = 0.22 })
 	Section.Root = New("Frame", {
-		Name = "Section", BackgroundTransparency = 1,
+		Name = "Section",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.035,
 		Size = UDim2.new(1, 0, 0, headerHeight),
 		LayoutOrder = Order,
 		Parent = Parent,
 	}, {
+		Corner(Glass.Radius.Card),
+		Gradient("SectionGradient", 76),
+		rim,
 		Header,
 		Section.Container,
 	})
-	AddSignal(Header.MouseEnter, function() Creator.OverrideTag(Chevron, { ImageColor3 = "Accent" }) end)
-	AddSignal(Header.MouseLeave, function() Creator.OverrideTag(Chevron, { ImageColor3 = "SubText" }) end)
+	local function Highlight(active)
+		Creator.OverrideTag(Chevron, { ImageColor3 = active and "Accent" or "SubText" })
+		Fade(rim, { Transparency = active and 0 or 0.22 })
+	end
+	AddSignal(Header.MouseEnter, function() Highlight(true) end)
+	AddSignal(Header.MouseLeave, function() Highlight(false) end)
 	RememberHome(Section.Root, Parent, Order)
 
 	local function Resize()
