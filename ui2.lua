@@ -9,11 +9,8 @@ local Mouse = LocalPlayer:GetMouse()
 local httpService = game:GetService("HttpService")
 
 local RenderStepped = RunService.RenderStepped
-
 local ProtectGui = protectgui or (syn and syn.protect_gui) or function() end
 
--- Each palette owns its surfaces, foregrounds and two ends of the accent gradient.
--- The array order is also the order of the appearance picker and settings menu.
 local Themes = { Names = {} }
 local function AddPalette(name, base, rail, card, field, line, text, muted, start, finish, light)
 	local hex = Color3.fromHex
