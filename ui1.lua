@@ -879,6 +879,43 @@ local function Fade(object, values, duration, direction)
 	return tween
 end
 
+function Glass.Motion(owner, initial, draw)
+	local current = initial
+	local connection
+	local function Stop()
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+	end
+	owner.Destroying:Once(Stop)
+
+	return function(target, duration, finished)
+		Stop()
+		if duration <= 0 or current == target then
+			current = target
+			draw(current)
+			if finished then finished() end
+			return
+		end
+
+		local start, elapsed = current, 0
+		connection = RenderStepped:Connect(function(dt)
+			elapsed += dt
+			if elapsed >= duration then
+				Stop()
+				current = target
+				draw(current)
+				if finished then finished() end
+			else
+				local remaining = 1 - elapsed / duration
+				current = target + (start - target) * remaining ^ 3
+				draw(current)
+			end
+		end)
+	end
+end
+
 function Glass.Press(Button, Visual, factor)
 	local scale = New("UIScale", { Parent = Visual })
 	local function Release()
@@ -1351,11 +1388,18 @@ Components.Tab = (function()
 		end)
 
 		local hovered, pressed = false, false
+		local paintedSelection, paintedColor
 		local function PaintTab()
 			local key = Tab.Selected and "OnAccent" or (hovered and "Text" or "SubText")
-			Creator.OverrideTag(TitleLabel, { TextColor3 = key })
-			Creator.OverrideTag(IconLabel, { ImageColor3 = key })
-			TitleLabel.FontFace = Face(Tab.Selected and Enum.FontWeight.Bold or Enum.FontWeight.Medium)
+			if key ~= paintedColor then
+				paintedColor = key
+				Creator.OverrideTag(TitleLabel, { TextColor3 = key })
+				Creator.OverrideTag(IconLabel, { ImageColor3 = key })
+			end
+			if Tab.Selected ~= paintedSelection then
+				paintedSelection = Tab.Selected
+				TitleLabel.FontFace = Face(Tab.Selected and Enum.FontWeight.Bold or Enum.FontWeight.Medium)
+			end
 			local transparency = Tab.Selected and (pressed and 0.12 or 0)
 				or (pressed and 0.78 or hovered and 0.90 or 1)
 			Fade(PillBg, { BackgroundTransparency = transparency })
@@ -1420,7 +1464,7 @@ Components.Tab = (function()
 			return
 		end
 
-		if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
+		if Library.ActiveDropdown then Library.ActiveDropdown:Close(true) end
 		local previousIndex = TabModule.SelectedTab
 		local previous = TabModule.Tabs[previousIndex]
 		TabModule.SelectedTab = Tab
@@ -1434,11 +1478,12 @@ Components.Tab = (function()
 		Window.TabDisplay.Text = target.Name
 		Window.TabIcon.Image = target.Icon
 
-		for _, container in ipairs(TabModule.Containers) do
-			container.Visible = container == target.ContainerFrame
+		if previous and previous ~= target then
+			previous.ContainerFrame.Visible = false
 		end
-		if previous ~= target then
-			local offset = previous and Tab < previousIndex and -9 or 9
+		target.ContainerFrame.Visible = true
+		if previous and previous ~= target then
+			local offset = Tab < previousIndex and -6 or 6
 			Window.AnimatePage(Window.ContainerHolder, offset)
 		end
 	end
@@ -2555,49 +2600,41 @@ Components.Window = (function()
 		})
 
 		Window.ContainerHolder = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-		Window.ContainerAnim = New("CanvasGroup", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false,
-		})
 		Window.ContainerCanvas = New("Frame", {
 			Name = "Page", BackgroundTransparency = 1, ClipsDescendants = true,
-		}, { Window.ContainerAnim, Window.ContainerHolder, SearchResults })
-		local pageTween, animatedPage
+		}, { Window.ContainerHolder, SearchResults })
+		local animatedPage
+		local pageHome = UDim2.fromOffset(0, 0)
+		local slidePage = Glass.Motion(Window.ContainerCanvas, 0, function(offset)
+			animatedPage.Position = UDim2.fromOffset(0, offset)
+		end)
 		Window.AnimatePage = function(page, offset)
-			local layer = Window.ContainerAnim
-			if pageTween then pageTween:Cancel() end
 			if animatedPage and animatedPage ~= page then
-				animatedPage.Parent = Window.ContainerCanvas
+				animatedPage.Position = pageHome
 			end
 			animatedPage = page
-			layer.Position = UDim2.fromOffset(0, offset)
-			layer.GroupTransparency = 0.48
-			layer.Visible = true
-			page.Parent = layer
-			local tween = Fade(layer, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, 0.22)
-			pageTween = tween
-			tween.Completed:Once(function(state)
-				if state == Enum.PlaybackState.Completed and pageTween == tween and layer.Parent then
-					page.Parent = Window.ContainerCanvas
-					layer.Visible = false
-					pageTween, animatedPage = nil, nil
-				end
-			end)
+			slidePage(offset, 0)
+			slidePage(0, 0.15)
 		end
 
 		local Sidebar = New("Frame", {
 			Name = "DwacSidebarSurface", Position = UDim2.fromOffset(8, 8),
 		}, { Corner(17), Gradient("SidebarGlassGradient", 78), Glass.Rim({ Transparency = 0.65 }) })
 
-		local windowScale = New("UIScale", { Scale = 0.95 })
 		Window.Root = New("Frame", {
 			Name = "DwacDarkGlassSurface", Size = Window.Size,
 			Position = Window.Position, Parent = Config.Parent,
 		}, {
 			Corner(Glass.Radius.Window), Gradient("SurfaceGradient", 36),
 			Glass.Rim({ Tag = "DarkGlassBorder", Transparency = 0.22 }),
-			windowScale, Sidebar, Window.TabIcon, Window.TabDisplay, Window.ContainerCanvas,
+			Sidebar, Window.TabIcon, Window.TabDisplay, Window.ContainerCanvas,
 			SearchBox, TabFrame, ThemeButton, ResizeStartFrame,
 		})
+		local entryOffset = 12
+		local slideWindow = Glass.Motion(Window.Root, entryOffset, function(offset)
+			Window.Root.AnchorPoint = Vector2.new(0, offset / math.max(1, Window.Root.Size.Y.Offset))
+		end)
+		slideWindow(entryOffset, 0)
 		Window.DarkGlassSurface = { Frame = Window.Root, Sidebar = Sidebar }
 		Window.TitleBar = Components.TitleBar({
 			Title = Config.Title, SubTitle = Config.SubTitle, Parent = Window.Root, Window = Window,
@@ -2866,15 +2903,14 @@ Components.Window = (function()
 				Dragging, Resizing = false, false
 				local focused = UserInputService:GetFocusedTextBox()
 				if focused and focused:IsDescendantOf(Window.Root) then focused:ReleaseFocus(false) end
-				local tween = Fade(windowScale, { Scale = 0.95 }, 0.14, Enum.EasingDirection.In)
-				tween.Completed:Once(function(state)
-					if state == Enum.PlaybackState.Completed and Window.Minimized and Window.Root.Parent then
+				slideWindow(entryOffset, 0.11, function()
+					if Window.Minimized and Window.Root.Parent then
 						Window.Root.Visible = false
 					end
 				end)
 			else
 				Window.Root.Visible = true
-				Fade(windowScale, { Scale = 1 }, 0.24)
+				slideWindow(0, 0.18)
 			end
 		end
 
@@ -2899,7 +2935,6 @@ Components.Window = (function()
 		Window.Root.Destroying:Once(function()
 			SizeMotor:stop()
 			PosMotor:stop()
-			if pageTween then pageTween:Cancel() end
 		end)
 
 		function Window:Destroy()
@@ -2971,7 +3006,11 @@ Components.Window = (function()
 		function Window:SelectTab(Tab)
 			TabModule:SelectTab(Tab)
 		end
-		Fade(windowScale, { Scale = 1 }, 0.24)
+		task.defer(function()
+			if Window.Root.Parent and not Window.Minimized then
+				slideWindow(0, 0.18)
+			end
+		end)
 		return Window
 	end
 end)()
@@ -3261,13 +3300,13 @@ ElementsTable.Dropdown = (function()
 		ResizeTrigger()
 
 		local triggerHovered = false
-		local function ShowTriggerState(hover)
+		local function ShowTriggerState(hover, duration)
 			Creator.OverrideTag(TriggerBorder, { Color = Dropdown.Opened and "Accent" or "DropdownBorder" })
 			Creator.OverrideTag(DropdownIco, { ImageColor3 = (Dropdown.Opened or hover) and "Accent" or "SubText" })
 			Creator.OverrideTag(DropdownInner, { BackgroundColor3 = Dropdown.Opened and "InputFocused" or "DropdownFrame" })
 			Fade(TriggerBorder, {
 				Transparency = Dropdown.Opened and 0.08 or (hover and 0.24 or 0.48),
-			})
+			}, duration)
 		end
 		AddSignal(DropdownInner.MouseEnter, function()
 			triggerHovered = true
@@ -3451,11 +3490,11 @@ ElementsTable.Dropdown = (function()
 			}),
 		})
 
-		local DropdownHolderFrame = New("CanvasGroup", {
+		local popupRim = Glass.Rim({ Transparency = 1, Tag = "DropdownBorder" })
+		local DropdownHolderFrame = New("Frame", {
 		    Size             = UDim2.fromScale(1, 1),
 		    BackgroundTransparency = 0,
 		    BorderSizePixel  = 0,
-		    GroupTransparency = 1,
 		    ClipsDescendants = true,
 		    ZIndex           = 2,
 		    ThemeTag         = { BackgroundColor3 = "DropdownHolder" },
@@ -3463,7 +3502,7 @@ ElementsTable.Dropdown = (function()
 		    New("UICorner", {
 		        CornerRadius = UDim.new(0, Glass.Radius.Card),
 		    }),
-		    Glass.Rim({ Transparency = 0.06, Tag = "DropdownBorder" }),
+		    popupRim,
 		    SearchBase,
 		    DropdownScrollFrame,
 		})
@@ -3475,6 +3514,10 @@ ElementsTable.Dropdown = (function()
 		end
 
 
+		local popupLayer = New("CanvasGroup", {
+			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+			BorderSizePixel = 0, GroupTransparency = 1,
+		}, { DropdownHolderFrame })
 		local DropdownHolderCanvas = New("Frame", {
 		    BackgroundTransparency = 1,
 		    Name             = "DropdownPopup",
@@ -3482,9 +3525,7 @@ ElementsTable.Dropdown = (function()
 		    Size             = UDim2.fromOffset(208, 52),
 		    Parent           = Library.GUI,
 		    Visible          = false,
-		}, {
-			DropdownHolderFrame,
-		})
+		}, { popupLayer })
 
 		local EmptyLabel = New("TextLabel", {
 			Name = "EmptyState",
@@ -3535,13 +3576,19 @@ ElementsTable.Dropdown = (function()
 			return width
 		end
 
-		local preferredWidth, matchCount = 196, nil
+		local preferredWidth, matchCount
 		local opensUpward = false
+		local movePopup = Glass.Motion(DropdownHolderCanvas, 0, function(reveal)
+			local hidden = 1 - reveal
+			popupRim.Transparency = 1 - 0.94 * reveal
+			popupLayer.GroupTransparency = hidden
+			popupLayer.Position = UDim2.fromOffset(0, (opensUpward and 5 or -5) * hidden)
+		end)
 		local function LayoutPopup()
 			local screen = Library.GUI.AbsoluteSize
 			local origin = DropdownInner.AbsolutePosition - Library.GUI.AbsolutePosition
 			local trigger = DropdownInner.AbsoluteSize
-			local width = math.min(math.max(preferredWidth, trigger.X), math.max(1, screen.X - 16))
+			local width = math.min(math.max(preferredWidth or 196, trigger.X), math.max(1, screen.X - 16))
 			local count = matchCount or #Dropdown.Values
 			local rows = math.clamp(count, 1, 6)
 			local hasTools = Dropdown.Searchable or (ClearButton and ClearButton.Visible)
@@ -3573,14 +3620,6 @@ ElementsTable.Dropdown = (function()
 		Creator.AddSignal(DropdownListLayout:GetPropertyChangedSignal("AbsoluteContentSize"), RecalculateCanvasSize)
 
 		LayoutPopup()
-
-		local function MoveWithTrigger()
-			if Dropdown.Opened then
-				LayoutPopup()
-			end
-		end
-		AddSignal(DropdownInner:GetPropertyChangedSignal("AbsolutePosition"), MoveWithTrigger)
-		AddSignal(DropdownInner:GetPropertyChangedSignal("AbsoluteSize"), MoveWithTrigger)
 
 		Creator.AddSignal(DropdownHolderCanvas:GetPropertyChangedSignal("Visible"), function()
 			if not DropdownHolderCanvas.Visible and Dropdown.Opened then
@@ -3642,13 +3681,11 @@ ElementsTable.Dropdown = (function()
 		end)
 
 		local ScrollFrame, scrollWasEnabled
-		local viewportChanged, outsideInput
-		local popupTween
+		local viewportChanged, outsideInput, triggerMoved, triggerResized
 		function Dropdown:Open()
 			if Dropdown.Opened then return end
 			if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 			local wasVisible = DropdownHolderCanvas.Visible
-			if popupTween then popupTween:Cancel() end
 			Library.ActiveDropdown = Dropdown
 			Dropdown.Opened = true
 			ScrollFrame = DropdownInner:FindFirstAncestorWhichIsA("ScrollingFrame")
@@ -3656,71 +3693,55 @@ ElementsTable.Dropdown = (function()
 				scrollWasEnabled = ScrollFrame.ScrollingEnabled
 				ScrollFrame.ScrollingEnabled = false
 			end
-			preferredWidth = ComputePopupWidth()
+			if not preferredWidth then preferredWidth = ComputePopupWidth() end
 			if DropdownSearch.Text ~= "" then DropdownSearch.Text = "" end
 			outsideInput = UserInputService.InputBegan:Connect(HandleOutsideInput)
 			Dropdown:Display()
 			viewportChanged = Library.GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(LayoutPopup)
+			triggerMoved = DropdownInner:GetPropertyChangedSignal("AbsolutePosition"):Connect(LayoutPopup)
+			triggerResized = DropdownInner:GetPropertyChangedSignal("AbsoluteSize"):Connect(LayoutPopup)
 
 			if Dropdown.LoadedItems == 0 and #Dropdown.Values > 0 then
 				Dropdown:LoadNextBatch()
 			end
 
 			LayoutPopup()
-			if not wasVisible then
-				DropdownHolderFrame.Position = UDim2.fromOffset(0, opensUpward and 8 or -8)
-				DropdownHolderFrame.GroupTransparency = 1
-			end
+			if not wasVisible then movePopup(0, 0) end
 			DropdownHolderCanvas.Interactable = true
 			DropdownHolderCanvas.Visible = true
-			popupTween = Fade(DropdownHolderFrame, {
-				Position = UDim2.fromOffset(0, 0), GroupTransparency = 0,
-			}, 0.21)
-			Fade(DropdownIco, { Rotation = 180 }, 0.22)
+			movePopup(1, 0.15)
+			Fade(DropdownIco, { Rotation = 180 }, 0.15)
 			ShowTriggerState(triggerHovered)
 		end
 
 		local function HidePopup()
 			DropdownHolderCanvas.Visible = false
-			if DropdownSearch.Text ~= "" then DropdownSearch.Text = "" end
-			Dropdown:Display()
+			if ClearButton then ClearButton.Visible = false end
+			if DropdownSearch.Text ~= "" then
+				task.defer(function()
+					if DropdownHolderCanvas.Parent and not Dropdown.Opened then DropdownSearch.Text = "" end
+				end)
+			end
 		end
 
 		function Dropdown:Close(Immediate)
-			if Immediate and popupTween then
-				popupTween:Cancel()
-				popupTween = nil
-			end
-			if Immediate and not Dropdown.Opened then
-				HidePopup()
+			if not Dropdown.Opened then
+				if Immediate then movePopup(0, 0, HidePopup) end
 				return
 			end
-			if not Dropdown.Opened then return end
 			Dropdown.Opened = false
 			if Library.ActiveDropdown == Dropdown then Library.ActiveDropdown = nil end
 			viewportChanged:Disconnect()
 			outsideInput:Disconnect()
+			triggerMoved:Disconnect()
+			triggerResized:Disconnect()
 			if ScrollFrame then ScrollFrame.ScrollingEnabled = scrollWasEnabled end
 			DropdownDisplay.Interactable = false
 			DropdownHolderCanvas.Interactable = false
-			Fade(DropdownIco, { Rotation = 0 }, 0.19)
+			Fade(DropdownIco, { Rotation = 0 }, 0.12)
 			DropdownSearch:ReleaseFocus(false)
-			ShowTriggerState(triggerHovered)
-			if Immediate then
-				HidePopup()
-				return
-			end
-			local tween = Fade(DropdownHolderFrame, {
-				Position = UDim2.fromOffset(0, opensUpward and 6 or -6), GroupTransparency = 1,
-			}, 0.16)
-			popupTween = tween
-			tween.Completed:Once(function(state)
-				if state == Enum.PlaybackState.Completed and popupTween == tween
-					and DropdownHolderCanvas.Parent and not Dropdown.Opened then
-					popupTween = nil
-					HidePopup()
-				end
-			end)
+			ShowTriggerState(triggerHovered, 0.075)
+			movePopup(0, Immediate and 0 or 0.095, HidePopup)
 		end
 
 		function Dropdown:Display()
@@ -4036,7 +4057,7 @@ ElementsTable.Dropdown = (function()
 				Dropdown.Values = NewValues
 			end
 
-			if Dropdown.Opened then preferredWidth = ComputePopupWidth() end
+			preferredWidth = Dropdown.Opened and ComputePopupWidth() or nil
 			Dropdown:BuildDropdownList()
 			Dropdown:Display()
 		end
@@ -6886,16 +6907,14 @@ function Library:CreateWindow(Config)
 
 	local MinimizerDragMoved = false
 	local function MakeDraggable(topbarobject, object)
-		local Dragging = false
-		local DragInput = nil
+		local PressInput = nil
 		local DragStart = nil
 		local StartPosition = nil
 
 		local function Update(input)
 			local Delta = input.Position - DragStart
-			if Delta.Magnitude > 6 then
-				MinimizerDragMoved = true
-			end
+			if not MinimizerDragMoved and Delta.Magnitude <= 6 then return end
+			MinimizerDragMoved = true
 			local pos = UDim2.new(
 				StartPosition.X.Scale,
 				StartPosition.X.Offset + Delta.X,
@@ -6906,39 +6925,36 @@ function Library:CreateWindow(Config)
 		end
 
 		AddSignal(topbarobject.InputBegan, function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				Dragging = true
+			if not PressInput and (input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch) then
+				PressInput = input
 				MinimizerDragMoved = false
 				DragStart = input.Position
 				StartPosition = object.Position
 			end
 		end)
 
-		AddSignal(topbarobject.InputChanged, function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				DragInput = input
-			end
-		end)
-
 		AddSignal(UserInputService.InputChanged, function(input)
-			if input == DragInput and Dragging then
+			if PressInput and (input == PressInput
+				or (PressInput.UserInputType == Enum.UserInputType.MouseButton1
+					and input.UserInputType == Enum.UserInputType.MouseMovement)) then
 				Update(input)
 			end
 		end)
 
 		AddSignal(UserInputService.InputEnded, function(input)
-			if Dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-				Dragging = false
+			if PressInput and (input == PressInput
+				or (PressInput.UserInputType == Enum.UserInputType.MouseButton1
+					and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+				PressInput = nil
 			end
 		end)
 	end
 	MakeDraggable(Main, Main)
 
-	AddSignal(Main.MouseButton1Click, function()
-		if MinimizerDragMoved then
-			MinimizerDragMoved = false
-			return
-		end
+	AddSignal(Main.Activated, function(input)
+		if MinimizerDragMoved and (input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch) then return end
 		Window:Minimize()
 	end)
 
