@@ -8,7 +8,6 @@ local Camera = game:GetService("Workspace").CurrentCamera
 local Mouse = LocalPlayer:GetMouse()
 local httpService = game:GetService("HttpService")
 
-local RenderStepped = RunService.RenderStepped
 local ProtectGui = protectgui or (syn and syn.protect_gui) or function() end
 
 local Themes = { Names = {} }
@@ -644,21 +643,56 @@ function Creator.Disconnect()
 	end
 end
 
-local function ApplyThemeToObject(Object, Properties)
-	for Property, ColorIdx in next, Properties do
+-- Keep travel and press size in separate tweens so either can reverse independently.
+local tweenInfo = {}
+local function Animate(object, values, duration, finished)
+	duration = duration or 0.16
+	local info = tweenInfo[duration]
+	if not info then
+		info = TweenInfo.new(duration, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+		tweenInfo[duration] = info
+	end
+	local tween = TweenService:Create(object, info, values)
+	if finished then
+		tween.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed and object.Parent and not Library.Unloaded then
+				finished()
+			end
+		end)
+	end
+	tween:Play()
+	return tween
+end
+
+local function ApplyThemeToObject(Object, Data, duration)
+	-- Stop any hover/focus tint from the old palette before retheming.
+	if Data.Tween then
+		Data.Tween:Cancel()
+		Data.Tween = nil
+	end
+	local colors
+	for Property, ColorIdx in next, Data.Properties do
 		local Theme_Property = Creator.GetThemeProperty(ColorIdx)
 		if Theme_Property ~= nil then
 			if Object:IsA("UIGradient") and Property == "Color" and typeof(Theme_Property) == "Color3" then
 				Theme_Property = ColorSequence.new(Theme_Property)
 			end
-			Object[Property] = Theme_Property
+			if duration and typeof(Theme_Property) == "Color3" then
+				if Object[Property] ~= Theme_Property then
+					colors = colors or {}
+					colors[Property] = Theme_Property
+				end
+			else
+				Object[Property] = Theme_Property
+			end
 		end
 	end
+	if colors then Data.Tween = Animate(Object, colors, duration) end
 end
 
 function Creator.UpdateTheme()
 	for Object, Data in pairs(Creator.Registry) do
-		ApplyThemeToObject(Object, Data.Properties)
+		ApplyThemeToObject(Object, Data)
 	end
 
 	for _, Motor in next, Creator.TransparencyMotors do
@@ -671,18 +705,20 @@ function Creator.AddThemeObject(Object, Properties)
 	if not Creator.Registry[Object] then
 		Object.Destroying:Once(function() Creator.Registry[Object] = nil end)
 	end
-	Creator.Registry[Object] = { Properties = Properties }
-	ApplyThemeToObject(Object, Properties)
+	local data = Creator.Registry[Object] or {}
+	data.Properties = Properties
+	Creator.Registry[Object] = data
+	ApplyThemeToObject(Object, data)
 	return Object
 end
 
-function Creator.OverrideTag(Object, Properties)
+function Creator.OverrideTag(Object, Properties, duration)
 	-- Tao entry neu chua co, thay vi index nil (Object khong nhat thiet phai
 	-- tung duoc AddThemeObject - vd frame tao thu cong khong co ThemeTag).
 	local Data = Creator.Registry[Object]
 	if Data then
 		Data.Properties = Properties
-		ApplyThemeToObject(Object, Properties)
+		ApplyThemeToObject(Object, Data, duration)
 	else
 		Creator.AddThemeObject(Object, Properties)
 	end
@@ -721,6 +757,7 @@ function Creator.SpringMotor(Initial, Instance, Prop, IgnoreDialogCheck, ResetOn
 	IgnoreDialogCheck = IgnoreDialogCheck or false
 	ResetOnThemeChange = ResetOnThemeChange or false
 	local Motor = Flipper.SingleMotor.new(Initial)
+	Instance.Destroying:Once(function() Motor:stop() end)
 	Motor:onStep(function(value)
 		Instance[Prop] = value
 	end)
@@ -728,14 +765,6 @@ function Creator.SpringMotor(Initial, Instance, Prop, IgnoreDialogCheck, ResetOn
 	if ResetOnThemeChange then
 		table.insert(Creator.TransparencyMotors, Motor)
 	end
-
-	Instance.Destroying:Once(function()
-		Motor:stop()
-		if ResetOnThemeChange then
-			local Index = table.find(Creator.TransparencyMotors, Motor)
-			if Index then table.remove(Creator.TransparencyMotors, Index) end
-		end
-	end)
 
 	local function SetValue(Value, Ignore)
 		Ignore = Ignore or false
@@ -872,60 +901,25 @@ function Glass.Rim(props)
 	})
 end
 
-local function Fade(object, values, duration, direction)
-	local tween = TweenService:Create(object,
-		TweenInfo.new(duration or 0.16, Enum.EasingStyle.Cubic, direction or Enum.EasingDirection.Out), values)
-	tween:Play()
-	return tween
-end
-
-function Glass.Motion(owner, initial, draw)
-	local current = initial
-	local connection
-	local function Stop()
-		if connection then
-			connection:Disconnect()
-			connection = nil
-		end
-	end
-	owner.Destroying:Once(Stop)
-
-	return function(target, duration, finished)
-		Stop()
-		if duration <= 0 or current == target then
-			current = target
-			draw(current)
-			if finished then finished() end
-			return
-		end
-
-		local start, elapsed = current, 0
-		connection = RenderStepped:Connect(function(dt)
-			elapsed += dt
-			if elapsed >= duration then
-				Stop()
-				current = target
-				draw(current)
-				if finished then finished() end
-			else
-				local remaining = 1 - elapsed / duration
-				current = target + (start - target) * remaining ^ 3
-				draw(current)
-			end
-		end)
-	end
-end
-
-function Glass.Press(Button, Visual, factor)
-	local scale = New("UIScale", { Parent = Visual })
-	local function Release()
-		Fade(scale, { Scale = 1 }, 0.16)
-	end
-	AddSignal(Button.MouseButton1Down, function()
-		Fade(scale, { Scale = factor }, 0.09)
+-- One instance-owned listener per button, including touch and cancelled presses.
+local function BindState(button, paint)
+	local active, pressed = false, false
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local state = button.GuiState
+		local down = state == Enum.GuiState.Press
+		local over = down or state == Enum.GuiState.Hover
+		if over == active and down == pressed then return end
+		active, pressed = over, down
+		paint(over, down, down and 0.09 or 0.16)
 	end)
-	AddSignal(Button.MouseButton1Up, Release)
-	AddSignal(Button.MouseLeave, Release)
+end
+
+local function RevealText(label)
+	-- Repeated status updates should stay readable throughout the transition.
+	if label.Visible and label.Text ~= "" and label.TextTransparency == 0 then
+		label.TextTransparency = 0.38
+		Animate(label, { TextTransparency = 0 }, 0.18)
+	end
 end
 
 -- LayoutOrder duy nhat cho moi element/section.
@@ -1085,11 +1079,18 @@ Components.Element = function(Title, Desc, Parent, Hover, Options)
 	end
 
 	function Element:SetTitle(Set)
+		if Element.TitleLabel.Text == Set then return end
 		Element.TitleLabel.Text = Set
+		RevealText(Element.TitleLabel)
 	end
 
 	function Element:Visible(Bool)
+		if Element.Frame.Visible == Bool then return end
 		Element.Frame.Visible = Bool
+		if Bool then
+			RevealText(Element.TitleLabel)
+			RevealText(Element.DescLabel)
+		end
 	end
 
 	function Element:SetDesc(Set)
@@ -1101,12 +1102,14 @@ Components.Element = function(Title, Desc, Parent, Hover, Options)
 		else
 			Element.DescLabel.Visible = true
 		end
+		if Element.DescLabel.Text == Set then return end
 		Element.DescLabel.Text = Set
+		RevealText(Element.DescLabel)
 	end
 
 	function Element:AddText(Add)
 		if not string.find(Element.TitleLabel.Text, Add, 1, true) then
-			Element.TitleLabel.Text = Element.TitleLabel.Text .. "" .. Add
+			Element:SetTitle(Element.TitleLabel.Text .. Add)
 		end
 	end
 
@@ -1127,30 +1130,18 @@ Components.Element = function(Title, Desc, Parent, Hover, Options)
 		Element.Frame:Destroy()
 	end
 
-	Element:SetTitle(Title)
-	Element:SetDesc(Desc)
+	Element.DescLabel.Visible = Element.DescLabel.Text ~= ""
 
 	Element.Original.Text = Title
 
 	if Hover then
-		local hovered = false
-		local function Paint(pressed)
-			local duration = pressed and 0.09 or 0.16
-			Fade(Element.Border, { Transparency = pressed and 0.02 or (hovered and 0.25 or 0.60) }, duration)
-			Fade(Element.HoverOverlay, {
-				BackgroundTransparency = pressed and 0.28 or (hovered and 0.48 or 1),
+		BindState(Element.Frame, function(active, pressed, duration)
+			Animate(Element.Border, { Transparency = pressed and 0.02 or active and 0.25 or 0.60 }, duration)
+			Animate(Element.HoverOverlay, {
+				BackgroundTransparency = pressed and 0.28 or active and 0.48 or 1,
 			}, duration)
-		end
-		AddSignal(Element.Frame.MouseEnter, function()
-			hovered = true
-			Paint(false)
+			if Element.OnState then Element.OnState(active, pressed, duration) end
 		end)
-		AddSignal(Element.Frame.MouseLeave, function()
-			hovered = false
-			Paint(false)
-		end)
-		AddSignal(Element.Frame.MouseButton1Down, function() Paint(true) end)
-		AddSignal(Element.Frame.MouseButton1Up, function() Paint(false) end)
 	end
 
 	return Element
@@ -1206,7 +1197,7 @@ Components.Section = function(Title, Parent)
 	local Order = NextLayoutOrder()
 	local rim = Glass.Rim({ Tag = "SectionBorder", Transparency = 0.22 })
 	Section.Root = New("Frame", {
-		Name = "Section",
+		Name = "Section", ClipsDescendants = true,
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0.035,
 		Size = UDim2.new(1, 0, 0, headerHeight),
@@ -1219,25 +1210,40 @@ Components.Section = function(Title, Parent)
 		Header,
 		Section.Container,
 	})
-	local reveal = New("NumberValue", { Name = "Reveal", Value = 1, Parent = Section.Root })
-	local function Highlight(active)
-		Creator.OverrideTag(Chevron, { ImageColor3 = active and "Accent" or "SubText" })
-		Fade(rim, { Transparency = active and 0 or 0.22 })
-	end
-	AddSignal(Header.MouseEnter, function() Highlight(true) end)
-	AddSignal(Header.MouseLeave, function() Highlight(false) end)
-	Glass.Press(Header, Chevron, 0.85)
+	BindState(Header, function(active, pressed, duration)
+		Creator.OverrideTag(Chevron, { ImageColor3 = active and "Accent" or "SubText" }, duration)
+		Animate(Chevron, { Size = UDim2.fromOffset(pressed and 13 or 15, pressed and 13 or 15) }, duration)
+		Animate(rim, { Transparency = active and 0 or 0.22 }, duration)
+	end)
 	RememberHome(Section.Root, Parent, Order)
 
+	-- Keep the body at its measured size and reveal it through the clipped root.
+	-- Initial layout, search and window resizing should not animate every row.
+	local resizing, targetHeight = false, headerHeight
 	local function Resize()
 		local height = Section.Layout.AbsoluteContentSize.Y
 		Section.Container.Size = UDim2.new(1, -2 * inset, 0, height)
-		local body = height > 0 and (height + inset) * reveal.Value or 0
-		Section.Root.Size = UDim2.new(1, 0, 0, headerHeight + body)
+		local body = not Section.Collapsed and height > 0 and height + inset or 0
+		local nextHeight = headerHeight + body
+		if nextHeight == targetHeight and resizing then return end
+		targetHeight = nextHeight
+		local size = UDim2.new(1, 0, 0, targetHeight)
+		if resizing then
+			Animate(Section.Root, { Size = size }, Section.Collapsed and 0.18 or 0.23, function()
+				if targetHeight ~= nextHeight then return end
+				resizing = false
+				Section.Container.Visible = not Section.Collapsed
+			end)
+		else
+			Section.Root.Size = size
+			Section.Container.Visible = not Section.Collapsed
+		end
 	end
 
 	function Section:SetTitle(Text)
+		if Section.TitleLabel.Text == Text then return end
 		Section.TitleLabel.Text = Text
+		RevealText(Section.TitleLabel)
 	end
 
 	function Section:SetCollapsed(Value)
@@ -1248,24 +1254,18 @@ Components.Section = function(Title, Parent)
 		if collapsed and dropdown and dropdown.Elements.Frame:IsDescendantOf(Section.Container) then
 			dropdown:Close()
 		end
-		Section.Root.ClipsDescendants = true
+		Animate(Chevron, { Rotation = collapsed and -90 or 0 }, 0.18)
+		resizing = true
+		targetHeight = nil
 		Section.Container.Visible = true
 		Section.Container.Interactable = not collapsed
-		Fade(Chevron, { Rotation = collapsed and -90 or 0 }, 0.22)
-		local tween = Fade(reveal, { Value = collapsed and 0 or 1 }, 0.24)
-		tween.Completed:Once(function(state)
-			if state == Enum.PlaybackState.Completed and Section.Root.Parent and Section.Collapsed == collapsed then
-				Section.Container.Visible = not collapsed
-				Section.Root.ClipsDescendants = false
-			end
-		end)
+		Resize()
 	end
 
 	Creator.AddSignal(Header.Activated, function()
 		Section:SetCollapsed(not Section.Collapsed)
 	end)
 	Creator.AddSignal(Section.Layout:GetPropertyChangedSignal("AbsoluteContentSize"), Resize)
-	AddSignal(reveal.Changed, Resize)
 	Resize()
 
 	return Section
@@ -1388,38 +1388,22 @@ Components.Tab = (function()
 		end)
 
 		local hovered, pressed = false, false
-		local paintedSelection, paintedColor
 		local function PaintTab()
 			local key = Tab.Selected and "OnAccent" or (hovered and "Text" or "SubText")
-			if key ~= paintedColor then
-				paintedColor = key
-				Creator.OverrideTag(TitleLabel, { TextColor3 = key })
-				Creator.OverrideTag(IconLabel, { ImageColor3 = key })
-			end
-			if Tab.Selected ~= paintedSelection then
-				paintedSelection = Tab.Selected
-				TitleLabel.FontFace = Face(Tab.Selected and Enum.FontWeight.Bold or Enum.FontWeight.Medium)
-			end
+			local duration = pressed and 0.09 or 0.16
+			Creator.OverrideTag(TitleLabel, { TextColor3 = key }, duration)
+			Creator.OverrideTag(IconLabel, { ImageColor3 = key }, duration)
+			TitleLabel.FontFace = Face(Tab.Selected and Enum.FontWeight.Bold or Enum.FontWeight.Medium)
 			local transparency = Tab.Selected and (pressed and 0.12 or 0)
 				or (pressed and 0.78 or hovered and 0.90 or 1)
-			Fade(PillBg, { BackgroundTransparency = transparency })
+			local side = pressed and 16 or Tab.Selected and 20 or 18
+			Animate(IconLabel, { Size = UDim2.fromOffset(side, side) }, duration)
+			Animate(PillBg, { BackgroundTransparency = transparency }, duration)
+			Animate(TitleLabel, { Position = UDim2.fromOffset(Tab.Selected and 42 or 39, 0) }, duration)
 		end
 		Tab.UpdateTheme = PaintTab
-		Glass.Press(Tab.Frame, IconLabel, 0.86)
-		AddSignal(Tab.Frame.MouseEnter, function()
-			hovered = true
-			PaintTab()
-		end)
-		AddSignal(Tab.Frame.MouseLeave, function()
-			hovered, pressed = false, false
-			PaintTab()
-		end)
-		AddSignal(Tab.Frame.MouseButton1Down, function()
-			pressed = true
-			PaintTab()
-		end)
-		AddSignal(Tab.Frame.MouseButton1Up, function()
-			pressed = false
+		BindState(Tab.Frame, function(active, down)
+			hovered, pressed = active, down
 			PaintTab()
 		end)
 
@@ -1464,7 +1448,7 @@ Components.Tab = (function()
 			return
 		end
 
-		if Library.ActiveDropdown then Library.ActiveDropdown:Close(true) end
+		if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 		local previousIndex = TabModule.SelectedTab
 		local previous = TabModule.Tabs[previousIndex]
 		TabModule.SelectedTab = Tab
@@ -1478,14 +1462,26 @@ Components.Tab = (function()
 		Window.TabDisplay.Text = target.Name
 		Window.TabIcon.Image = target.Icon
 
-		if previous and previous ~= target then
-			previous.ContainerFrame.Visible = false
+		for _, container in ipairs(TabModule.Containers) do
+			container.Visible = container == target.ContainerFrame
 		end
-		target.ContainerFrame.Visible = true
-		if previous and previous ~= target then
-			local offset = Tab < previousIndex and -6 or 6
-			Window.AnimatePage(Window.ContainerHolder, offset)
+		if not previous or previous == target then return end
+		RevealText(Window.TabDisplay)
+		local direction = Tab > previousIndex and 1 or -1
+		local anim = Window.ContainerAnim
+		-- Only composite the page during a transition. Rapid clicks reuse the
+		-- current transition instead of flashing the page back to its start.
+		if not anim.Visible then
+			anim.Visible = true
+			Window.ContainerHolder.Parent = anim
+			anim.Position = UDim2.fromOffset(0, direction * 9)
+			anim.GroupTransparency = 0.45
 		end
+		Animate(anim, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, 0.2, function()
+			if TabModule.SelectedTab ~= Tab or not Window.Root.Parent then return end
+			Window.ContainerHolder.Parent = Window.ContainerCanvas
+			anim.Visible = false
+		end)
 	end
 
 	return TabModule
@@ -1549,18 +1545,12 @@ Components.Button = function(Theme, Parent, DialogCheck)
 		Creator.OverrideTag(Button.HoverFrame, {})
 	end
 
-	local Motor, SetTransparency = Creator.SpringMotor(1, Button.HoverFrame, "BackgroundTransparency", DialogCheck)
-	Creator.AddSignal(Button.Frame.MouseEnter, function()
-		SetTransparency(Theme == "Primary" and 0.90 or 0.42)
-	end)
-	Creator.AddSignal(Button.Frame.MouseLeave, function()
-		SetTransparency(1)
-	end)
-	Creator.AddSignal(Button.Frame.MouseButton1Down, function()
-		SetTransparency(Theme == "Primary" and 0.80 or 0.22)
-	end)
-	Creator.AddSignal(Button.Frame.MouseButton1Up, function()
-		SetTransparency(Theme == "Primary" and 0.90 or 0.42)
+	BindState(Button.Frame, function(active, down, duration)
+		if not DialogCheck and Library.DialogOpen then return end
+		local primary = Theme == "Primary"
+		local opacity = down and (primary and 0.80 or 0.22) or active and (primary and 0.90 or 0.42) or 1
+		Animate(Button.HoverFrame, { BackgroundTransparency = opacity }, duration)
+		Animate(Button.Title, { Position = UDim2.fromOffset(0, down and 2 or 0) }, duration)
 	end)
 
 	return Button
@@ -1585,7 +1575,6 @@ Components.Dialog = (function()
 
 		NewDialog.TintFrame = New("TextButton", {
 			Text = "", ZIndex = 12, Active = true,
-			Visible = false,
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Color3.fromRGB(6, 9, 18),
 			BackgroundTransparency = 1,
@@ -1673,47 +1662,42 @@ Components.Dialog = (function()
 		})
 
 		local function ScaleToFit()
-			local windowSize = Dialog.Window.Root.Size
+			local windowSize = Dialog.Window.Root.AbsoluteSize
 			local size = NewDialog.Root.Size
-			return math.clamp(math.min((windowSize.X.Offset - 20) / size.X.Offset,
-				(windowSize.Y.Offset - 20) / size.Y.Offset), 0.1, 1)
+			if windowSize.X < 1 or windowSize.Y < 1 then return 1 end
+			return math.clamp(math.min((windowSize.X - 20) / size.X.Offset, (windowSize.Y - 20) / size.Y.Offset), 0.1, 1)
 		end
 
 		function NewDialog:Open()
-			if NewDialog.Opened or NewDialog.Closing then return end
-			NewDialog.Opened = true
 			if Library.ActiveDropdown then Library.ActiveDropdown:Close(true) end
 			Library.DialogOpen = true
-			NewDialog.Scale.Scale = ScaleToFit()
+			local scale = ScaleToFit()
+			NewDialog.Scale.Scale = scale * 0.96
 			NewDialog.Root.Position = UDim2.new(0.5, 0, 0.5, 10)
-			NewDialog.TintFrame.Visible = true
-			Fade(NewDialog.TintFrame, { BackgroundTransparency = 0.33 }, 0.21)
-			Fade(NewDialog.Root, { Position = UDim2.fromScale(0.5, 0.5), GroupTransparency = 0 }, 0.24)
-			NewDialog.Resize = Dialog.Window.Root:GetPropertyChangedSignal("Size"):Connect(function()
+			Animate(NewDialog.TintFrame, { BackgroundTransparency = 0.33 }, 0.19)
+			Animate(NewDialog.Root, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) }, 0.22)
+			local opening = Animate(NewDialog.Scale, { Scale = scale }, 0.22)
+			NewDialog.Resize = Dialog.Window.Root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				opening:Cancel()
 				NewDialog.Scale.Scale = ScaleToFit()
 			end)
-			NewDialog.TintFrame.Destroying:Once(function() NewDialog.Resize:Disconnect() end)
 		end
 
 		function NewDialog:Close()
 			if NewDialog.Closing then return end
 			NewDialog.Closing = true
-			if not NewDialog.Opened then
+			if NewDialog.Resize then NewDialog.Resize:Disconnect() end
+			Library.DialogOpen = false
+			if NewDialog.CloseImmediately then
 				NewDialog.TintFrame:Destroy()
 				return
 			end
-			NewDialog.Resize:Disconnect()
-			Library.DialogOpen = false
 			NewDialog.TintFrame.Interactable = false
-			Fade(NewDialog.TintFrame, { BackgroundTransparency = 1 }, 0.16)
-			local tween = Fade(NewDialog.Root, {
-				Position = UDim2.new(0.5, 0, 0.5, 8), GroupTransparency = 1,
-			}, 0.16)
-			tween.Completed:Once(function(state)
-				if state == Enum.PlaybackState.Completed and NewDialog.TintFrame.Parent then
-					NewDialog.TintFrame:Destroy()
-				end
-			end)
+			Animate(NewDialog.TintFrame, { BackgroundTransparency = 1 }, 0.15)
+			Animate(NewDialog.Scale, { Scale = NewDialog.Scale.Scale * 0.97 }, 0.15)
+			Animate(NewDialog.Root, {
+				GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, 6),
+			}, 0.15, function() NewDialog.TintFrame:Destroy() end)
 		end
 
 		function NewDialog:Button(Title, Callback)
@@ -1749,6 +1733,8 @@ end)()
 -- The preview cards deliberately use their own palette, independent of the current selection.
 function Components.ShowThemes()
 	local dialog = Components.Dialog:Create()
+	-- Remove the picker and its strokes before the new palette is applied.
+	dialog.CloseImmediately = true
 	dialog.Title.Text = "Appearance"
 	dialog.Root.Size = UDim2.fromOffset(428, 280)
 	dialog.ButtonHolderFrame.Visible = false
@@ -1762,6 +1748,9 @@ function Components.ShowThemes()
 			ThemeTag = { ImageColor3 = "Text" },
 		}),
 	})
+	BindState(close, function(active, down, duration)
+		Animate(close.ImageLabel, { Rotation = active and 90 or 0, ImageTransparency = down and 0.4 or 0 }, duration)
+	end)
 	close.Activated:Connect(function() dialog:Close() end)
 
 	for index, name in ipairs(Themes.Names) do
@@ -1790,14 +1779,10 @@ function Components.ShowThemes()
 				Size = UDim2.fromOffset(17, 17), Position = UDim2.new(1, -29, 0, 13),
 			}),
 		})
-		option.MouseEnter:Connect(function()
-			Fade(stroke, { Color = colors.Accent, Transparency = 0 }, 0.14)
-		end)
-		option.MouseLeave:Connect(function()
-			Fade(stroke, {
-				Color = selected and colors.Accent or colors.Border,
-				Transparency = selected and 0 or 0.18,
-			}, 0.14)
+		BindState(option, function(active, down, duration)
+			Animate(stroke, { Color = (selected or active) and colors.Accent or colors.Border,
+				Transparency = (selected or active) and 0 or 0.18 }, duration)
+			Animate(option.Frame, { Rotation = down and -5 or active and 6 or 0 }, duration)
 		end)
 		option.Activated:Connect(function()
 			if dialog.Closing then return end
@@ -1955,12 +1940,10 @@ Components.Notification = (function()
 			}),
 		})
 
-		NewNotification.Root = New("CanvasGroup", {
+		NewNotification.Root = New("Frame", {
 		    BackgroundTransparency = 0.015,
-		    BorderSizePixel = 0,
-		    GroupTransparency = 1,
 		    Size = UDim2.new(1, 0, 1, 0),
-		    Position = UDim2.fromOffset(28, 0),
+		    Position = UDim2.fromScale(1, 0),
 		    ZIndex = 2,
 		    ThemeTag = { BackgroundColor3 = "Element" },
 		}, {
@@ -1983,12 +1966,17 @@ Components.Notification = (function()
 			NewNotification.Root,
 		})
 
+		BindState(NewNotification.CloseButton, function(active, down, duration)
+			Animate(NewNotification.CloseButton, { BackgroundTransparency = active and 0 or 0.18 }, duration)
+			Animate(NewNotification.CloseButton.ImageLabel, {
+				Rotation = active and 90 or 0, ImageTransparency = down and 0.45 or 0,
+			}, duration)
+		end)
 		NewNotification.CloseButton.Activated:Connect(function()
 			NewNotification:Close()
 		end)
 
 		local function Resize()
-			if NewNotification.Closed then return end
 			local content = NewNotification.LabelHolder.AbsoluteSize.Y
 			local visible = math.min(content, math.max(20, math.floor(Notification.Holder.AbsoluteSize.Y * 0.42) - 52))
 			Body.CanvasSize = UDim2.fromOffset(0, content)
@@ -1998,31 +1986,23 @@ Components.Notification = (function()
 		end
 		NewNotification.LabelHolder:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
 		local viewportChanged = Notification.Holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
-		NewNotification.Holder.Destroying:Once(function()
-			NewNotification.Closed = true
-			viewportChanged:Disconnect()
-		end)
 
 		function NewNotification:Open()
 			if NewNotification.Closed then return end
 			Resize()
-			Fade(NewNotification.Root, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, 0.25)
+			Animate(NewNotification.Root, { Position = UDim2.fromOffset(0, 0) }, 0.3)
 		end
 
 		function NewNotification:Close()
 			if NewNotification.Closed or not NewNotification.Holder.Parent then return end
 			NewNotification.Closed = true
 			viewportChanged:Disconnect()
-			NewNotification.Root.Interactable = false
-			NewNotification.Root.Size = NewNotification.Holder.Size
-			Fade(NewNotification.Holder, { Size = UDim2.new(1, 0, 0, 0) }, 0.22)
-			local tween = Fade(NewNotification.Root, {
-				Position = UDim2.fromOffset(36, 0), GroupTransparency = 1,
-			}, 0.22)
-			tween.Completed:Once(function(state)
-				if state == Enum.PlaybackState.Completed and NewNotification.Holder.Parent then
+			Animate(NewNotification.Root, { Position = UDim2.new(1, 24, 0, 0) }, 0.21, function()
+				-- Ease the remaining cards into the released space.
+				NewNotification.Root.Visible = false
+				Animate(NewNotification.Holder, { Size = UDim2.new(1, 0, 0, 0) }, 0.14, function()
 					NewNotification.Holder:Destroy()
-				end
+				end)
 			end)
 		end
 
@@ -2114,19 +2094,27 @@ Components.Textbox = function(Parent, AlternateInputStyle)
 
 	task.spawn(Update)
 
-	Creator.AddSignal(Textbox.Input:GetPropertyChangedSignal("Text"), Update)
-	Creator.AddSignal(Textbox.Input:GetPropertyChangedSignal("CursorPosition"), Update)
+	Textbox.Input:GetPropertyChangedSignal("Text"):Connect(Update)
+	Textbox.Input:GetPropertyChangedSignal("CursorPosition"):Connect(Update)
+	local focusLine = New("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.fromOffset(0, 2), BackgroundTransparency = 1,
+		Interactable = false, Parent = Textbox.Frame,
+	}, { Corner(2), Gradient("AccentGradient") })
 	local function Focused(value)
 		Update()
 		Creator.OverrideTag(Textbox.Frame, {
 			BackgroundColor3 = value and "InputFocused" or (AlternateInputStyle and "Input" or "DialogInput"),
-		})
-		Creator.OverrideTag(Textbox.Indicator, { Color = value and "Accent" or idle })
-		Fade(Textbox.Frame, { BackgroundTransparency = value and 0 or 0.08 })
-		Fade(Textbox.Indicator, { Transparency = value and 0.05 or 0.4 })
+		}, 0.16)
+		Creator.OverrideTag(Textbox.Indicator, { Color = value and "Accent" or idle }, 0.16)
+		Animate(Textbox.Indicator, { Transparency = value and 0.05 or 0.4 })
+		Animate(focusLine, {
+			Size = value and UDim2.new(1, -18, 0, 2) or UDim2.fromOffset(0, 2),
+			BackgroundTransparency = value and 0.08 or 1,
+		}, 0.2)
 	end
-	AddSignal(Textbox.Input.Focused, function() Focused(true) end)
-	AddSignal(Textbox.Input.FocusLost, function() Focused(false) end)
+	Textbox.Input.Focused:Connect(function() Focused(true) end)
+	Textbox.Input.FocusLost:Connect(function() Focused(false) end)
 
 	return Textbox
 end
@@ -2146,14 +2134,13 @@ Components.TitleBar = function(Config)
 			BackgroundTransparency = 0.44,
 			ThemeTag = { BackgroundColor3 = "Element" },
 		}, { Corner(11), image })
-		local function hover(active)
-			Creator.OverrideTag(image, { ImageColor3 = active and (IsClose and "Danger" or "Text") or "SubText" })
-			Creator.OverrideTag(Button.Frame, { BackgroundColor3 = active and (IsClose and "Danger" or "Hover") or "Element" })
-			Fade(Button.Frame, { BackgroundTransparency = active and (IsClose and 0.85 or 0) or 0.44 })
-		end
-		AddSignal(Button.Frame.MouseEnter, function() hover(true) end)
-		AddSignal(Button.Frame.MouseLeave, function() hover(false) end)
-		Glass.Press(Button.Frame, image, 0.80)
+		BindState(Button.Frame, function(active, down, duration)
+			Creator.OverrideTag(image, { ImageColor3 = active and (IsClose and "Danger" or "Text") or "SubText" }, duration)
+			Creator.OverrideTag(Button.Frame, { BackgroundColor3 = active and (IsClose and "Danger" or "Hover") or "Element" }, duration)
+			Animate(Button.Frame, { BackgroundTransparency = active and (IsClose and 0.85 or 0) or 0.44 }, duration)
+			local side = down and 11 or active and 15 or 13
+			Animate(image, { Size = UDim2.fromOffset(side, side), Rotation = IsClose and active and 90 or 0 }, duration)
+		end)
 		AddSignal(Button.Frame.Activated, function() Button.Callback() end)
 		Button.SetCallback = function(func) Button.Callback = func end
 		return Button
@@ -2371,13 +2358,15 @@ Components.Window = (function()
 				ThemeTag = { ImageColor3 = "SubText" },
 			}),
 		})
+		BindState(ClearSearch, function(active, down, duration)
+			Animate(ClearSearch.ImageLabel, { Rotation = active and 90 or 0, ImageTransparency = down and 0.4 or 0 }, duration)
+		end)
 		AddSignal(ClearSearch.Activated, function() SearchInput.Text = "" end)
 		local function FocusSearch(focused)
-			Creator.OverrideTag(SearchStroke, { Color = focused and "Accent" or "InElementBorder" })
-			Creator.OverrideTag(SearchIcon, { ImageColor3 = focused and "Accent" or "SubText" })
-			Fade(SearchBox, { BackgroundTransparency = focused and 0 or 0.08 })
-			Fade(SearchIcon, { Size = focused and UDim2.fromOffset(17, 17) or UDim2.fromOffset(15, 15) })
-			Fade(SearchStroke, { Transparency = focused and 0.1 or 0.4 })
+			Creator.OverrideTag(SearchStroke, { Color = focused and "Accent" or "InElementBorder" }, 0.16)
+			Creator.OverrideTag(SearchIcon, { ImageColor3 = focused and "Accent" or "SubText" }, 0.16)
+			Animate(SearchStroke, { Transparency = focused and 0.1 or 0.4 })
+			Animate(SearchIcon, { Rotation = focused and -12 or 0 })
 		end
 		AddSignal(SearchInput.Focused, function() FocusSearch(true) end)
 		AddSignal(SearchInput.FocusLost, function() FocusSearch(false) end)
@@ -2497,7 +2486,6 @@ Components.Window = (function()
 
 		Creator.AddSignal(SearchInput:GetPropertyChangedSignal("Text"), function()
 			local q = SearchInput.Text:lower()
-			local wasSearching = SearchResults.Visible
 			if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
 			ClearSearch.Visible = q ~= ""
 			SearchInput.Size = UDim2.new(1, q ~= "" and -62 or -36, 1, 0)
@@ -2519,10 +2507,7 @@ Components.Window = (function()
 					Container.Visible = false
 				end
 				local Sel = Components.Tab.Containers[Components.Tab.SelectedTab]
-				if Sel then
-					Sel.Visible = true
-					if wasSearching then Window.AnimatePage(Window.ContainerHolder, 7) end
-				end
+				if Sel then Sel.Visible = true end
 				return
 			end
 
@@ -2549,8 +2534,11 @@ Components.Window = (function()
 
 			NoResults.Visible = #MovedElements == 0
 			Window.TabDisplay.Text = "Search  ·  " .. #MovedElements
+			if not SearchResults.Visible then
+				SearchResults.Position = UDim2.fromOffset(0, 7)
+				Animate(SearchResults, { Position = UDim2.fromOffset(0, 0) }, 0.18)
+			end
 			SearchResults.Visible = true
-			if not wasSearching then Window.AnimatePage(SearchResults, 7) end
 		end)
 
 		local TabFrame = New("Frame", {
@@ -2583,8 +2571,10 @@ Components.Window = (function()
 			Name = "Appearance", ZIndex = 2, AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 18, 1, -18), ThemeTag = { BackgroundColor3 = "Element" },
 		}, { Corner(13), ThemeStroke, ThemeName, ThemeArrow, ThemeBadge })
-		AddSignal(ThemeButton.MouseEnter, function() Fade(ThemeStroke, { Transparency = 0 }) end)
-		AddSignal(ThemeButton.MouseLeave, function() Fade(ThemeStroke, { Transparency = 0.4 }) end)
+		BindState(ThemeButton, function(active, down, duration)
+			Animate(ThemeStroke, { Transparency = active and 0 or 0.4 }, duration)
+			Animate(ThemeBadge, { Rotation = down and -5 or active and 7 or 0 }, duration)
+		end)
 		AddSignal(ThemeButton.Activated, function()
 			if not Library.DialogOpen and not Library.Unloaded then Components.ShowThemes() end
 		end)
@@ -2600,22 +2590,10 @@ Components.Window = (function()
 		})
 
 		Window.ContainerHolder = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+		Window.ContainerAnim = New("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
 		Window.ContainerCanvas = New("Frame", {
 			Name = "Page", BackgroundTransparency = 1, ClipsDescendants = true,
-		}, { Window.ContainerHolder, SearchResults })
-		local animatedPage
-		local pageHome = UDim2.fromOffset(0, 0)
-		local slidePage = Glass.Motion(Window.ContainerCanvas, 0, function(offset)
-			animatedPage.Position = UDim2.fromOffset(0, offset)
-		end)
-		Window.AnimatePage = function(page, offset)
-			if animatedPage and animatedPage ~= page then
-				animatedPage.Position = pageHome
-			end
-			animatedPage = page
-			slidePage(offset, 0)
-			slidePage(0, 0.15)
-		end
+		}, { Window.ContainerAnim, Window.ContainerHolder, SearchResults })
 
 		local Sidebar = New("Frame", {
 			Name = "DwacSidebarSurface", Position = UDim2.fromOffset(8, 8),
@@ -2630,11 +2608,6 @@ Components.Window = (function()
 			Sidebar, Window.TabIcon, Window.TabDisplay, Window.ContainerCanvas,
 			SearchBox, TabFrame, ThemeButton, ResizeStartFrame,
 		})
-		local entryOffset = 12
-		local slideWindow = Glass.Motion(Window.Root, entryOffset, function(offset)
-			Window.Root.AnchorPoint = Vector2.new(0, offset / math.max(1, Window.Root.Size.Y.Offset))
-		end)
-		slideWindow(entryOffset, 0)
 		Window.DarkGlassSurface = { Frame = Window.Root, Sidebar = Sidebar }
 		Window.TitleBar = Components.TitleBar({
 			Title = Config.Title, SubTitle = Config.SubTitle, Parent = Window.Root, Window = Window,
@@ -2693,25 +2666,65 @@ Components.Window = (function()
 		})
 
 
+		-- Composite only during open/minimize. A stationary window renders directly
+		-- into the ScreenGui, with the original unscaled layout and hit targets.
+		local presentation
+		local padding = UDim2.fromOffset(2, 2)
+		local renderedPosition = Window.Position
 		SizeMotor:onStep(function(values)
-			Window.Root.Size = UDim2.new(0, values.X, 0, values.Y)
+			Window.Root.Size = UDim2.fromOffset(values.X, values.Y)
+			if presentation then presentation.Size = Window.Root.Size + padding + padding end
 		end)
-
 		PosMotor:onStep(function(values)
-			Window.Root.Position = UDim2.new(0, values.X, 0, values.Y)
+			renderedPosition = UDim2.fromOffset(values.X, values.Y)
+			if presentation then
+				presentation.Position = renderedPosition - padding
+			else
+				Window.Root.Position = renderedPosition
+			end
+		end)
+		Window.Root.Destroying:Once(function()
+			SizeMotor:stop()
+			PosMotor:stop()
 		end)
 
+		local function ShowWindow(visible)
+			local offset = Vector2.new(0, -12 / math.max(1, Window.Root.Size.Y.Offset))
+			local origin = Vector2.new(0, 0)
+			if not presentation then
+				presentation = New("CanvasGroup", {
+					Name = "WindowTransition", BackgroundTransparency = 1,
+					Position = renderedPosition - padding, Size = Window.Root.Size + padding + padding,
+					GroupTransparency = visible and 1 or 0, AnchorPoint = visible and offset or origin,
+					Parent = Config.Parent,
+				})
+				Window.Root.Parent = presentation
+				Window.Root.Position = padding
+			end
+			Window.Root.Visible = true
+			presentation.Interactable = visible
+			local group = presentation
+			Animate(group, {
+				GroupTransparency = visible and 0 or 1, AnchorPoint = visible and origin or offset,
+			}, visible and 0.22 or 0.16, function()
+				if presentation ~= group or Window.Minimized == visible or Window.Root.Parent ~= group then return end
+				Window.Root.Visible = visible
+				Window.Root.Position = renderedPosition
+				Window.Root.Parent = Config.Parent
+				presentation = nil
+				group:Destroy()
+			end)
+		end
 
 		local OldSizeX = Window.Size.X.Offset
 		local OldSizeY = Window.Size.Y.Offset
-		Window.Maximize = function(Value, NoPos, Immediate)
+		Window.Maximize = function(Value, NoPos, Instant)
 			if type(Value) == "table" and Value == Window then
 				Value = not Window.Maximized
 			elseif Value == nil then
 				Value = not Window.Maximized
 			end
 			if Value == Window.Maximized then return end
-			if Library.ActiveDropdown then Library.ActiveDropdown:Close(true) end
 			Window.Maximized = Value
 			ResizeStartFrame.Visible = not Value
 			if Window.TitleBar and Window.TitleBar.MaxButton then
@@ -2725,17 +2738,16 @@ Components.Window = (function()
 			local screen = Viewport()
 			local SizeX = Value and screen.X or OldSizeX
 			local SizeY = Value and screen.Y or OldSizeY
-			local goal = Immediate and Instant or Spring
 			SizeMotor:setGoal({
-				X = goal(SizeX, { frequency = 6 }),
-				Y = goal(SizeY, { frequency = 6 }),
+				X = Flipper[Instant and "Instant" or "Spring"].new(SizeX, { frequency = 6 }),
+				Y = Flipper[Instant and "Instant" or "Spring"].new(SizeY, { frequency = 6 }),
 			})
 			Window.Size = UDim2.fromOffset(SizeX, SizeY)
 
 			if not NoPos then
 				PosMotor:setGoal({
-					X = goal(Value and 0 or Window.Position.X.Offset, { frequency = 6 }),
-					Y = goal(Value and 0 or Window.Position.Y.Offset, { frequency = 6 }),
+					X = Spring(Value and 0 or Window.Position.X.Offset, { frequency = 6 }),
+					Y = Spring(Value and 0 or Window.Position.Y.Offset, { frequency = 6 }),
 				})
 			end
 		end
@@ -2772,7 +2784,7 @@ Components.Window = (function()
 				if Library.DialogOpen or Input.Position.X >= Window.Root.AbsolutePosition.X + Window.Root.AbsoluteSize.X - 126 then return end
 				Dragging = true
 				MousePos = Input.Position
-				StartPos = Window.Root.Position
+				StartPos = renderedPosition
 
 				if Window.Maximized then
 					StartPos = UDim2.fromOffset(
@@ -2895,23 +2907,13 @@ Components.Window = (function()
 		end
 
 		function Window:ToggleInterface()
+			if Library.Unloaded or not Window.Root.Parent then return end
 			Window.Minimized = not Window.Minimized
-			local minimized = Window.Minimized
-			Window.Root.Interactable = not minimized
-			if minimized then
-				ClosePopupsOnMinimize()
+			if Window.Minimized then
 				Dragging, Resizing = false, false
-				local focused = UserInputService:GetFocusedTextBox()
-				if focused and focused:IsDescendantOf(Window.Root) then focused:ReleaseFocus(false) end
-				slideWindow(entryOffset, 0.11, function()
-					if Window.Minimized and Window.Root.Parent then
-						Window.Root.Visible = false
-					end
-				end)
-			else
-				Window.Root.Visible = true
-				slideWindow(0, 0.18)
+				ClosePopupsOnMinimize()
 			end
+			ShowWindow(not Window.Minimized)
 		end
 
 		function Window:Minimize()
@@ -2930,15 +2932,15 @@ Components.Window = (function()
 					Duration = 6
 				})
 			end
+			--pcall(SwapIco)
 		end
-
-		Window.Root.Destroying:Once(function()
-			SizeMotor:stop()
-			PosMotor:stop()
-		end)
 
 		function Window:Destroy()
 			Window.Root:Destroy()
+			if presentation then
+				presentation:Destroy()
+				presentation = nil
+			end
 		end
 
 		local DialogModule = Components.Dialog:Init(Window)
@@ -3006,11 +3008,9 @@ Components.Window = (function()
 		function Window:SelectTab(Tab)
 			TabModule:SelectTab(Tab)
 		end
-		task.defer(function()
-			if Window.Root.Parent and not Window.Minimized then
-				slideWindow(0, 0.18)
-			end
-		end)
+
+
+		ShowWindow(true)
 		return Window
 	end
 end)()
@@ -3043,13 +3043,13 @@ ElementsTable.Button = (function()
 			Position = UDim2.new(1, -12, 0.5, 0), Interactable = false, ZIndex = 2,
 			Parent = ButtonFrame.Frame, ThemeTag = { BackgroundColor3 = "Hover" },
 		}, { Corner(8), ButtonIco })
-		AddSignal(ButtonFrame.Frame.MouseEnter, function()
-			Fade(ButtonIco, { Position = UDim2.new(0.5, 2, 0.5, -2) })
-		end)
-		AddSignal(ButtonFrame.Frame.MouseLeave, function()
-			Fade(ButtonIco, { Position = UDim2.fromScale(0.5, 0.5) })
-		end)
-		Glass.Press(ButtonFrame.Frame, ButtonIco, 0.76)
+		ButtonFrame.OnState = function(active, down, duration)
+			local shift = down and -1 or active and 2 or 0
+			local side = down and 12 or 15
+			Animate(ButtonIco, {
+				Position = UDim2.new(0.5, shift, 0.5, -shift), Size = UDim2.fromOffset(side, side),
+			}, duration)
+		end
 
 		Creator.AddSignal(ButtonFrame.Frame.MouseButton1Click, function()
 			Library:SafeCallback(Config.Callback)
@@ -3117,30 +3117,27 @@ ElementsTable.Toggle = (function()
 		local painted
 		local function PaintSwitch(enabled)
 			if painted == enabled then return end
-			Creator.OverrideTag(Thumb, { BackgroundColor3 = enabled and "OnAccent" or "ToggleThumb" })
 			local position = UDim2.fromOffset(enabled and 29 or 11, 11)
-			local transparency = enabled and 0 or 1
-			local checkSize = enabled and UDim2.fromOffset(12, 12) or UDim2.fromOffset(8, 8)
+			local opacity = enabled and 0 or 1
+			local side = enabled and 12 or 7
+			local size = UDim2.fromOffset(side, side)
+			local tint = { BackgroundColor3 = enabled and "OnAccent" or "ToggleThumb" }
 			if painted == nil then
-				Fill.BackgroundTransparency = transparency
-				Thumb.Position = position
-				Check.ImageTransparency = transparency
-				Check.Size = checkSize
+				Creator.OverrideTag(Thumb, tint)
+				Thumb.Position, Fill.BackgroundTransparency = position, opacity
+				Check.ImageTransparency, Check.Size = opacity, size
 			else
-				Fade(Fill, { BackgroundTransparency = transparency }, 0.20)
-				Fade(Thumb, { Position = position }, 0.20)
-				Fade(Check, { ImageTransparency = transparency, Size = checkSize }, 0.18)
+				Creator.OverrideTag(Thumb, tint, 0.16)
+				Animate(Fill, { BackgroundTransparency = opacity })
+				Animate(Thumb, { Position = position }, 0.21)
+				Animate(Check, { ImageTransparency = opacity, Size = size }, 0.18)
 			end
 			painted = enabled
 		end
-		local function Release()
-			Fade(Thumb, { Size = UDim2.fromOffset(16, 16) })
+		ToggleFrame.OnState = function(active, down, duration)
+			local side = active and 17 or 16
+			Animate(Thumb, { Size = down and UDim2.fromOffset(19, 15) or UDim2.fromOffset(side, side) }, duration)
 		end
-		AddSignal(ToggleFrame.Frame.MouseButton1Down, function()
-			Fade(Thumb, { Size = UDim2.fromOffset(19, 15) }, 0.1)
-		end)
-		AddSignal(ToggleFrame.Frame.MouseButton1Up, Release)
-		AddSignal(ToggleFrame.Frame.MouseLeave, Release)
 
 		-- ── Public API ────────────────────────────────────────
 		function Toggle:OnChanged(Func)
@@ -3299,24 +3296,21 @@ ElementsTable.Dropdown = (function()
 		AddSignal(DropdownFrame.Frame:GetPropertyChangedSignal("AbsoluteSize"), ResizeTrigger)
 		ResizeTrigger()
 
-		local triggerHovered = false
-		local function ShowTriggerState(hover, duration)
-			Creator.OverrideTag(TriggerBorder, { Color = Dropdown.Opened and "Accent" or "DropdownBorder" })
-			Creator.OverrideTag(DropdownIco, { ImageColor3 = (Dropdown.Opened or hover) and "Accent" or "SubText" })
-			Creator.OverrideTag(DropdownInner, { BackgroundColor3 = Dropdown.Opened and "InputFocused" or "DropdownFrame" })
-			Fade(TriggerBorder, {
-				Transparency = Dropdown.Opened and 0.08 or (hover and 0.24 or 0.48),
-			}, duration)
+		local overTrigger, pressing = false, false
+		local function ShowTriggerState()
+			local open = Dropdown.Opened
+			local duration = pressing and 0.09 or 0.16
+			Creator.OverrideTag(TriggerBorder, { Color = open and "Accent" or "DropdownBorder" }, duration)
+			Creator.OverrideTag(DropdownIco, { ImageColor3 = (open or overTrigger) and "Accent" or "SubText" }, duration)
+			Creator.OverrideTag(DropdownInner, { BackgroundColor3 = open and "InputFocused" or "DropdownFrame" }, duration)
+			Animate(TriggerBorder, { Transparency = open and 0.08 or overTrigger and 0.24 or 0.48 }, duration)
+			local side = pressing and 11 or 14
+			Animate(DropdownIco, { Size = UDim2.fromOffset(side, side) }, duration)
 		end
-		AddSignal(DropdownInner.MouseEnter, function()
-			triggerHovered = true
-			ShowTriggerState(true)
+		BindState(DropdownInner, function(active, down)
+			overTrigger, pressing = active, down
+			ShowTriggerState()
 		end)
-		AddSignal(DropdownInner.MouseLeave, function()
-			triggerHovered = false
-			ShowTriggerState(false)
-		end)
-		Glass.Press(DropdownInner, DropdownIco, 0.82)
 
 		local ClearButton
 		if Dropdown.Multi then
@@ -3358,23 +3352,14 @@ ElementsTable.Dropdown = (function()
 
 		-- เพิ่ม hover effect สำหรับ clear button
 		if ClearButton then
-			local ClearHoverMotor, SetClearHover = Creator.SpringMotor(0.16, ClearButton, "BackgroundTransparency")
-			Creator.AddSignal(ClearButton.MouseEnter, function()
-				SetClearHover(0.04)
-			end)
-			Creator.AddSignal(ClearButton.MouseLeave, function()
-				SetClearHover(0.16)
-			end)
-			Creator.AddSignal(ClearButton.MouseButton1Down, function()
-				SetClearHover(0.0)
-			end)
-			Creator.AddSignal(ClearButton.MouseButton1Up, function()
-				SetClearHover(0.04)
+			BindState(ClearButton, function(active, down, duration)
+				Animate(ClearButton, { BackgroundTransparency = down and 0 or active and 0.06 or 0.16 }, duration)
+				Animate(ClearButton.ImageLabel, { Rotation = active and 90 or 0 }, duration)
 			end)
 
 			-- ฟังก์ชันล้างค่าทั้งหมด
 			Creator.AddSignal(ClearButton.MouseButton1Click, function()
-				if Dropdown.Multi then
+				if Dropdown.Opened and Dropdown.Multi then
 					Dropdown.Value = {}
 					for _, Button in next, Dropdown.Buttons do
 						Button:UpdateButton()
@@ -3456,15 +3441,14 @@ ElementsTable.Dropdown = (function()
 			DropdownSearch,
 		})
 
-		local SearchFocusMotor, SetSearchFocus = Creator.SpringMotor(0.35, Border, "Transparency")
-		Creator.AddSignal(DropdownSearch.Focused, function()
-			Creator.OverrideTag(Border, { Color = "Accent" })
-			SetSearchFocus(0.08)
-		end)
-		Creator.AddSignal(DropdownSearch.FocusLost, function()
-			Creator.OverrideTag(Border, { Color = "InElementBorder" })
-			SetSearchFocus(0.35)
-		end)
+		local function FocusSearch(focused)
+			Creator.OverrideTag(Border, { Color = focused and "Accent" or "InElementBorder" }, 0.14)
+			Creator.OverrideTag(searchIcon, { ImageColor3 = focused and "Accent" or "SubText" }, 0.14)
+			Animate(Border, { Transparency = focused and 0.08 or 0.35 })
+			Animate(searchIcon, { Rotation = focused and -12 or 0 })
+		end
+		DropdownSearch.Focused:Connect(function() FocusSearch(true) end)
+		DropdownSearch.FocusLost:Connect(function() FocusSearch(false) end)
 
 		local hasTopControls = Dropdown.Searchable or Dropdown.Multi
 		local DropdownScrollFrame = New("ScrollingFrame", {
@@ -3490,11 +3474,10 @@ ElementsTable.Dropdown = (function()
 			}),
 		})
 
-		local popupRim = Glass.Rim({ Transparency = 1, Tag = "DropdownBorder" })
-		local DropdownHolderFrame = New("Frame", {
+		local DropdownHolderFrame = New("CanvasGroup", {
+		    GroupTransparency = 1,
 		    Size             = UDim2.fromScale(1, 1),
 		    BackgroundTransparency = 0,
-		    BorderSizePixel  = 0,
 		    ClipsDescendants = true,
 		    ZIndex           = 2,
 		    ThemeTag         = { BackgroundColor3 = "DropdownHolder" },
@@ -3502,7 +3485,7 @@ ElementsTable.Dropdown = (function()
 		    New("UICorner", {
 		        CornerRadius = UDim.new(0, Glass.Radius.Card),
 		    }),
-		    popupRim,
+		    Glass.Rim({ Transparency = 0.06, Tag = "DropdownBorder" }),
 		    SearchBase,
 		    DropdownScrollFrame,
 		})
@@ -3514,10 +3497,6 @@ ElementsTable.Dropdown = (function()
 		end
 
 
-		local popupClip = New("Frame", {
-			Size = UDim2.fromScale(1, 0), BackgroundTransparency = 1,
-			ClipsDescendants = true,
-		}, { DropdownHolderFrame })
 		local DropdownHolderCanvas = New("Frame", {
 		    BackgroundTransparency = 1,
 		    Name             = "DropdownPopup",
@@ -3525,7 +3504,9 @@ ElementsTable.Dropdown = (function()
 		    Size             = UDim2.fromOffset(208, 52),
 		    Parent           = Library.GUI,
 		    Visible          = false,
-		}, { popupClip })
+		}, {
+			DropdownHolderFrame,
+		})
 
 		local EmptyLabel = New("TextLabel", {
 			Name = "EmptyState",
@@ -3576,17 +3557,19 @@ ElementsTable.Dropdown = (function()
 			return width
 		end
 
-		local preferredWidth, matchCount
-		local movePopup = Glass.Motion(DropdownHolderCanvas, 0, function(reveal)
-			popupClip.ClipsDescendants = reveal < 1
-			popupClip.Size = UDim2.fromScale(1, reveal)
-			popupRim.Transparency = 1 - 0.94 * reveal ^ 3
-		end)
+		local preferredWidth, matchCount = 196, nil
+		local query, matches, nextMatch = "", nil, 1
+		local function HasMoreRows()
+			if matches then return nextMatch <= #matches end
+			return Dropdown.LoadedItems < #Dropdown.Values
+		end
+		local slideOffset = -8
+		local measuredValues, measuredCount
 		local function LayoutPopup()
 			local screen = Library.GUI.AbsoluteSize
 			local origin = DropdownInner.AbsolutePosition - Library.GUI.AbsolutePosition
 			local trigger = DropdownInner.AbsoluteSize
-			local width = math.min(math.max(preferredWidth or 196, trigger.X), math.max(1, screen.X - 16))
+			local width = math.min(math.max(preferredWidth, trigger.X), math.max(1, screen.X - 16))
 			local count = matchCount or #Dropdown.Values
 			local rows = math.clamp(count, 1, 6)
 			local hasTools = Dropdown.Searchable or (ClearButton and ClearButton.Visible)
@@ -3594,20 +3577,13 @@ ElementsTable.Dropdown = (function()
 			local wanted = top + rows * rowHeight + (rows - 1) * rowGap + 10
 			local below = math.max(0, screen.Y - 8 - (origin.Y + trigger.Y + 5))
 			local above = math.max(0, origin.Y - 13)
-			local opensUpward = below < wanted and above > below
-			local height = math.min(wanted, math.max(1, screen.Y - 16), math.max(top + rowHeight + 10, opensUpward and above or below))
+			local upwards = below < wanted and above > below
+			slideOffset = upwards and 8 or -8
+			local height = math.min(wanted, math.max(1, screen.Y - 16), math.max(top + rowHeight + 10, upwards and above or below))
 			local x = math.clamp(origin.X + trigger.X - width, 8, math.max(8, screen.X - width - 8))
-			local y = opensUpward and origin.Y - height - 5 or origin.Y + trigger.Y + 5
+			local y = upwards and origin.Y - height - 5 or origin.Y + trigger.Y + 5
 			DropdownHolderCanvas.Size = UDim2.fromOffset(width, height)
 			DropdownHolderCanvas.Position = UDim2.fromOffset(x, math.clamp(y, 8, math.max(8, screen.Y - height - 8)))
-			local edge = opensUpward and 1 or 0
-			local anchor = Vector2.new(0, edge)
-			local position = UDim2.fromScale(0, edge)
-			popupClip.AnchorPoint = anchor
-			popupClip.Position = position
-			DropdownHolderFrame.AnchorPoint = anchor
-			DropdownHolderFrame.Position = position
-			DropdownHolderFrame.Size = UDim2.new(1, 0, 0, height)
 			DropdownScrollFrame.Position = UDim2.fromOffset(6, top)
 			DropdownScrollFrame.Size = UDim2.new(1, -12, 1, -top - 6)
 			EmptyLabel.Position = UDim2.fromOffset(6, top)
@@ -3617,7 +3593,7 @@ ElementsTable.Dropdown = (function()
 
 		local function RecalculateCanvasSize()
 			local contentHeight = DropdownListLayout.AbsoluteContentSize.Y
-			if Dropdown.LoadedItems < #Dropdown.Values then
+			if HasMoreRows() then
 				contentHeight = contentHeight + 45
 			end
 			DropdownScrollFrame.CanvasSize = UDim2.fromOffset(0, contentHeight + 8)
@@ -3627,9 +3603,15 @@ ElementsTable.Dropdown = (function()
 
 		LayoutPopup()
 
+		Creator.AddSignal(DropdownInner:GetPropertyChangedSignal("AbsolutePosition"), function()
+			if Dropdown.Opened then
+				LayoutPopup()
+			end
+		end)
+
 		Creator.AddSignal(DropdownHolderCanvas:GetPropertyChangedSignal("Visible"), function()
 			if not DropdownHolderCanvas.Visible and Dropdown.Opened then
-				Dropdown:Close(true)
+				Dropdown:Close()
 			end
 		end)
 
@@ -3642,20 +3624,29 @@ ElementsTable.Dropdown = (function()
 			local scrollFrameHeight = scrollFrame.AbsoluteSize.Y
 			local canvasHeight = scrollFrame.CanvasSize.Y.Offset
 			
-			if scrollPosition + scrollFrameHeight >= canvasHeight - 50 and Dropdown.LoadedItems < #Dropdown.Values then
+			if scrollPosition + scrollFrameHeight >= canvasHeight - 50 and HasMoreRows() then
 				Dropdown:LoadNextBatch()
 			end
 		end)
 
 		local function FilterOptions()
-			local query = DropdownSearch.Text:lower()
-			if query ~= "" then Dropdown:LoadAllItems() end
-			local matches = 0
-			for button in pairs(Dropdown.Buttons) do
-				button.Visible = query == "" or button.ButtonLabel.Text:lower():find(query, 1, true) ~= nil
-				if button.Visible then matches += 1 end
+			-- Search the values before constructing any rows. Even a query matching
+			-- the entire list only needs one batch to fill the visible viewport.
+			query = DropdownSearch.Text:lower()
+			matches, matchCount, nextMatch = nil, nil, 1
+			if query == "" then
+				for button in pairs(Dropdown.Buttons) do button.Visible = true end
+			else
+				matches = {}
+				for index, value in ipairs(Dropdown.Values) do
+					local hit = tostring(value):lower():find(query, 1, true) ~= nil
+					local button = Dropdown.LoadedIndices[index]
+					if button then button.Visible = hit end
+					if hit then table.insert(matches, index) end
+				end
+				matchCount = #matches
+				if matchCount > 0 then Dropdown:LoadNextBatch() end
 			end
-			matchCount = query ~= "" and matches or nil
 			DropdownScrollFrame.CanvasPosition = Vector2.new(0, 0)
 			RecalculateCanvasSize()
 			LayoutPopup()
@@ -3672,7 +3663,7 @@ ElementsTable.Dropdown = (function()
 			if input.KeyCode == Enum.KeyCode.Escape then
 				Dropdown:Close()
 			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				if not Contains(DropdownInner, input.Position) and not Contains(popupClip, input.Position) then
+				if not Contains(DropdownInner, input.Position) and not Contains(DropdownHolderCanvas, input.Position) then
 					Dropdown:Close()
 				end
 			end
@@ -3687,11 +3678,20 @@ ElementsTable.Dropdown = (function()
 		end)
 
 		local ScrollFrame, scrollWasEnabled
-		local viewportChanged, outsideInput, triggerMoved, triggerResized
-		function Dropdown:Open()
+		local viewportChanged, outsideInput
+		local function ResetSearch()
+			if DropdownSearch.Text ~= "" then DropdownSearch.Text = "" end
+		end
+		local function FinishClose()
 			if Dropdown.Opened then return end
-			if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
-			local wasVisible = DropdownHolderCanvas.Visible
+			DropdownHolderCanvas.Visible = false
+			if ClearButton then ClearButton.Visible = false end
+			ResetSearch()
+		end
+
+		function Dropdown:Open()
+			if Dropdown.Opened or Library.Unloaded then return end
+			if Library.ActiveDropdown then Library.ActiveDropdown:Close(true) end
 			Library.ActiveDropdown = Dropdown
 			Dropdown.Opened = true
 			ScrollFrame = DropdownInner:FindFirstAncestorWhichIsA("ScrollingFrame")
@@ -3699,55 +3699,51 @@ ElementsTable.Dropdown = (function()
 				scrollWasEnabled = ScrollFrame.ScrollingEnabled
 				ScrollFrame.ScrollingEnabled = false
 			end
-			if not preferredWidth then preferredWidth = ComputePopupWidth() end
-			if DropdownSearch.Text ~= "" then DropdownSearch.Text = "" end
+			if measuredValues ~= Dropdown.Values or measuredCount ~= #Dropdown.Values then
+				preferredWidth = ComputePopupWidth()
+				measuredValues, measuredCount = Dropdown.Values, #Dropdown.Values
+			end
 			outsideInput = UserInputService.InputBegan:Connect(HandleOutsideInput)
-			Dropdown:Display()
 			viewportChanged = Library.GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(LayoutPopup)
-			triggerMoved = DropdownInner:GetPropertyChangedSignal("AbsolutePosition"):Connect(LayoutPopup)
-			triggerResized = DropdownInner:GetPropertyChangedSignal("AbsoluteSize"):Connect(LayoutPopup)
-
+			ResetSearch()
+			Dropdown:Display()
 			if Dropdown.LoadedItems == 0 and #Dropdown.Values > 0 then
 				Dropdown:LoadNextBatch()
 			end
-
 			LayoutPopup()
-			if not wasVisible then movePopup(0.84, 0) end
-			DropdownHolderCanvas.Interactable = true
+
+			-- Keep the scroll viewport full-size throughout the slide. Reversing
+			-- mid-close starts at the currently rendered position and opacity.
+			if not DropdownHolderCanvas.Visible then
+				DropdownHolderFrame.Position = UDim2.fromOffset(0, slideOffset)
+				DropdownHolderFrame.GroupTransparency = 1
+			end
 			DropdownHolderCanvas.Visible = true
-			movePopup(1, 0.12)
-			Fade(DropdownIco, { Rotation = 180 }, 0.15)
-			ShowTriggerState(triggerHovered)
+			DropdownHolderCanvas.Interactable = true
+			Animate(DropdownHolderFrame, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, 0.19)
+			Animate(DropdownIco, { Rotation = 180 }, 0.2)
+			ShowTriggerState()
 		end
 
-		local function HidePopup()
-			DropdownHolderCanvas.Visible = false
-			if ClearButton then ClearButton.Visible = false end
-			if DropdownSearch.Text ~= "" then
-				task.defer(function()
-					if DropdownHolderCanvas.Parent and not Dropdown.Opened then DropdownSearch.Text = "" end
-				end)
-			end
-		end
-
-		function Dropdown:Close(Immediate)
-			if not Dropdown.Opened then
-				if Immediate then movePopup(0, 0, HidePopup) end
-				return
-			end
+		function Dropdown:Close(immediate)
+			if not Dropdown.Opened then return end
 			Dropdown.Opened = false
 			if Library.ActiveDropdown == Dropdown then Library.ActiveDropdown = nil end
 			viewportChanged:Disconnect()
 			outsideInput:Disconnect()
-			triggerMoved:Disconnect()
-			triggerResized:Disconnect()
 			if ScrollFrame then ScrollFrame.ScrollingEnabled = scrollWasEnabled end
-			DropdownDisplay.Interactable = false
-			DropdownHolderCanvas.Interactable = false
-			Fade(DropdownIco, { Rotation = 0 }, 0.12)
 			DropdownSearch:ReleaseFocus(false)
-			ShowTriggerState(triggerHovered, 0.075)
-			movePopup(0, Immediate and 0 or 0.095, HidePopup)
+			DropdownHolderCanvas.Interactable = false
+			Animate(DropdownIco, { Rotation = 0 }, 0.17)
+			ShowTriggerState()
+			Dropdown:Display()
+			if immediate or not DropdownHolderCanvas.Visible then
+				FinishClose()
+			else
+				Animate(DropdownHolderFrame, {
+					Position = UDim2.fromOffset(0, slideOffset), GroupTransparency = 1,
+				}, 0.13, FinishClose)
+			end
 		end
 
 		function Dropdown:Display()
@@ -3773,15 +3769,18 @@ ElementsTable.Dropdown = (function()
 						Str = Str .. " +" .. tostring(total - shownCount)
 					end
 				end
-				if ClearButton then
-					ClearButton.Visible = Dropdown.Opened and total > 0
-					if Dropdown.Opened then LayoutPopup() end
+				if ClearButton and Dropdown.Opened then
+					ClearButton.Visible = total > 0
+					LayoutPopup()
 				end
 			else
 				Str = Dropdown.Value ~= nil and tostring(Dropdown.Value) or ""
 			end
 
-			DropdownDisplay.Text = Str
+			if DropdownDisplay.Text ~= Str then
+				DropdownDisplay.Text = Str
+				if measuredValues then RevealText(DropdownDisplay) end
+			end
 			DropdownDisplay.PlaceholderText = "Select..."
 		end
 
@@ -3859,6 +3858,7 @@ ElementsTable.Dropdown = (function()
 				Text             = "",
 				Parent           = DropdownScrollFrame,
 				LayoutOrder      = Idx,
+				Visible          = query == "" or tostring(Value):lower():find(query, 1, true) ~= nil,
 				ThemeTag         = { BackgroundColor3 = "DropdownOption" },
 			}, {
 				New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Control) }),
@@ -3877,60 +3877,51 @@ ElementsTable.Dropdown = (function()
 			end
 
 			local Selected
-			if Config.Multi then
-				Selected = Dropdown.Value[Value] == true
-			else
-				Selected = Dropdown.Value == Value
+			local hovered, pressed = false, false
+			local left = ButtonLabel.Position.X.Offset
+			local function PaintRow(duration)
+				local alpha = pressed and 0.15 or Selected and 0.22 or hovered and 0.55 or 1
+				local edge = hovered and 0.50 or Selected and 0.60 or 1
+				local pos = UDim2.fromOffset(left + (pressed and 1 or hovered and 3 or 0), 0)
+				if duration then
+					Animate(Button, { BackgroundTransparency = alpha }, duration)
+					Animate(ButtonStroke, { Transparency = edge }, duration)
+					Animate(ButtonLabel, { Position = pos }, duration)
+				else
+					Button.BackgroundTransparency, ButtonStroke.Transparency = alpha, edge
+					ButtonLabel.Position = pos
+				end
 			end
 
-			local hovered, pressed, paintedSelection = false, false, nil
-			local function PaintSurface()
-				Fade(Button, {
-					BackgroundTransparency = pressed and 0.15 or (Selected and 0.22 or (hovered and 0.55 or 1)),
-				}, pressed and 0.09 or 0.15)
-				Fade(ButtonStroke, { Transparency = Selected and 0.60 or (hovered and 0.55 or 1) })
-			end
-
-			Creator.AddSignal(Button.MouseEnter, function()
-				hovered = true
-				PaintSurface()
-			end)
-			Creator.AddSignal(Button.MouseLeave, function()
-				hovered, pressed = false, false
-				PaintSurface()
-			end)
-			Creator.AddSignal(Button.MouseButton1Down, function()
-				pressed = true
-				PaintSurface()
-			end)
-			Creator.AddSignal(Button.MouseButton1Up, function()
-				pressed = false
-				PaintSurface()
+			BindState(Button, function(active, down, duration)
+				hovered, pressed = active, down
+				PaintRow(duration)
 			end)
 
 			function Table:UpdateButton()
+				local selected
 				if Config.Multi then
-					Selected = Dropdown.Value[Value] == true
+					selected = Dropdown.Value[Value] == true
 				else
-					Selected = Dropdown.Value == Value
+					selected = Dropdown.Value == Value
 				end
-				if paintedSelection == Selected then return end
-				ButtonLabel.FontFace = Face(Selected and Enum.FontWeight.SemiBold or Enum.FontWeight.Regular)
-				Creator.OverrideTag(ButtonStroke, { Color = Selected and "Accent" or "DropdownBorder" })
-				local checkSize = Selected and UDim2.fromOffset(15, 15) or UDim2.fromOffset(9, 9)
-				if paintedSelection == nil then
-					Button.BackgroundTransparency = Selected and 0.22 or 1
-					ButtonStroke.Transparency = Selected and 0.60 or 1
-					Checkmark.ImageTransparency = Selected and 0 or 1
-					Checkmark.Size = checkSize
+				if selected == Selected then return end
+				-- Initial batches and unchanged options never start tweens.
+				local duration = Selected ~= nil and Dropdown.Opened and Button.Visible and 0.16 or nil
+				Selected = selected
+				ButtonLabel.FontFace = Face(selected and Enum.FontWeight.SemiBold or Enum.FontWeight.Regular)
+				Creator.OverrideTag(ButtonStroke, { Color = selected and "Accent" or "DropdownBorder" }, duration)
+				PaintRow(duration)
+				local pos = UDim2.new(1, selected and -10 or -5, 0.5, 0)
+				if duration then
+					Animate(Checkmark, { ImageTransparency = selected and 0 or 1, Position = pos }, duration)
 				else
-					PaintSurface()
-					Fade(Checkmark, { ImageTransparency = Selected and 0 or 1, Size = checkSize }, 0.18)
+					Checkmark.ImageTransparency, Checkmark.Position = selected and 0 or 1, pos
 				end
-				paintedSelection = Selected
 			end
 
-			AddSignal(Button.Activated, function()
+			Button.Activated:Connect(function()
+				if not Dropdown.Opened then return end
 				local Try = not Selected
 				-- GetActiveValues() tra ve BANG khi Multi = true, nen so sanh
 				-- `== 1` luon sai o che do Multi -> truoc day van bo chon duoc
@@ -3949,16 +3940,14 @@ ElementsTable.Dropdown = (function()
 					if not Config.Multi then Dropdown:Close() end
 				else
 					if Config.Multi then
-						Selected = Try
-						Dropdown.Value[Value] = Selected and true or nil
+						Dropdown.Value[Value] = Try and true or nil
+						Table:UpdateButton()
 					else
-						Selected = Try
-						Dropdown.Value = Selected and Value or nil
+						Dropdown.Value = Try and Value or nil
 						for _, OtherButton in next, Dropdown.Buttons do
 							OtherButton:UpdateButton()
 						end
 					end
-					Table:UpdateButton()
 					Dropdown:Display()
 					if not Config.Multi then Dropdown:Close() end
 					Library:SafeCallback(Dropdown.Callback, Dropdown.Value)
@@ -4008,28 +3997,38 @@ ElementsTable.Dropdown = (function()
 			if Dropdown.Opened then FilterOptions() else LayoutPopup() end
 		end
 
-		function Dropdown:LoadNextBatch(maxCount)
-			if Dropdown.IsLoadingBatch or Dropdown.LoadedItems >= #Dropdown.Values then
-				return
-			end
-
+		function Dropdown:LoadNextBatch(maxCount, allValues)
+			if Dropdown.IsLoadingBatch or (not allValues and not HasMoreRows()) then return end
 			Dropdown.IsLoadingBatch = true
 			LoadingIndicator.Visible = true
 			LoadingIndicator.LayoutOrder = 9999
 
-			local i = Dropdown.NextLoadIndex or 1
-			local loaded = 0
 			local limit = maxCount or Dropdown.BatchSize
-
-			while i <= #Dropdown.Values and loaded < limit do
-				if Dropdown.Values[i] and not Dropdown.LoadedIndices[i] then
-					LoadItem(i, Dropdown.Values[i])
-					loaded = loaded + 1
+			if matches and not allValues then
+				local last = math.min(#matches, nextMatch + math.max(6, limit) - 1)
+				for cursor = nextMatch, last do
+					local index = matches[cursor]
+					LoadItem(index, Dropdown.Values[index])
 				end
-				i = i + 1
+				nextMatch = last + 1
+				-- Rows cached by a previous search are already visible. Skip past
+				-- them so reaching the bottom always adds new options if available.
+				while nextMatch <= #matches and Dropdown.LoadedIndices[matches[nextMatch]] do
+					nextMatch += 1
+				end
+			else
+				local i, loaded = Dropdown.NextLoadIndex, 0
+				while i <= #Dropdown.Values and loaded < limit do
+					if Dropdown.Values[i] ~= nil and not Dropdown.LoadedIndices[i] then
+						LoadItem(i, Dropdown.Values[i])
+						loaded += 1
+					end
+					i += 1
+				end
+				Dropdown.NextLoadIndex = i
+				if allValues and matches then nextMatch = #matches + 1 end
 			end
 
-			Dropdown.NextLoadIndex = i
 			Dropdown.IsLoadingBatch = false
 			LoadingIndicator.Visible = false
 
@@ -4049,6 +4048,7 @@ ElementsTable.Dropdown = (function()
 			Dropdown.LoadedItems = 0
 			Dropdown.LoadedIndices = {}
 			Dropdown.NextLoadIndex = 1
+			query, matches, matchCount, nextMatch = "", nil, nil, 1
 			DropdownScrollFrame.CanvasSize = UDim2.fromOffset(0, 0)
 			if Dropdown.Opened then
 				Dropdown:LoadNextBatch()
@@ -4063,7 +4063,11 @@ ElementsTable.Dropdown = (function()
 				Dropdown.Values = NewValues
 			end
 
-			preferredWidth = Dropdown.Opened and ComputePopupWidth() or nil
+			measuredValues = nil
+			if Dropdown.Opened then
+				preferredWidth = ComputePopupWidth()
+				measuredValues, measuredCount = Dropdown.Values, #Dropdown.Values
+			end
 			Dropdown:BuildDropdownList()
 			Dropdown:Display()
 		end
@@ -4107,7 +4111,15 @@ ElementsTable.Dropdown = (function()
 				end
 			end
 
-			if needsLoading and #targetValues > 0 then
+			if Dropdown.Opened then
+				-- A programmatic selection should not rebuild the open list or reset its scroll.
+				for _, value in ipairs(targetValues) do
+					local index = table.find(Dropdown.Values, value)
+					if index then LoadItem(index, value) end
+				end
+				for _, row in pairs(Dropdown.Buttons) do row:UpdateButton() end
+				Dropdown:Display()
+			elseif needsLoading and #targetValues > 0 then
 				Dropdown:LoadRequiredItems(targetValues)
 			else
 				Dropdown:BuildDropdownList()
@@ -4164,7 +4176,7 @@ ElementsTable.Dropdown = (function()
 
 		function Dropdown:LoadAllItems()
 			if Dropdown.LoadedItems < #Dropdown.Values then
-				Dropdown:LoadNextBatch(#Dropdown.Values)
+				Dropdown:LoadNextBatch(#Dropdown.Values, true)
 			end
 		end
 
@@ -4321,7 +4333,7 @@ ElementsTable.Slider = (function()
 			Type     = "Slider",
 		}
 
-		local DragInput
+		local Dragging = false
 		local Typing   = false
 
 		local SliderFrame = Components.Element(Config.Title, Config.Description, self.Container, false, Config)
@@ -4333,7 +4345,6 @@ ElementsTable.Slider = (function()
 		Slider.Visible   = SliderFrame.Visible
 
 		-- ── Value display box (ขวาบน) ────────────────────────
-		local valueStroke = Glass.Rim({ Transparency = 0.32, Tag = "InElementBorder" })
 		local SliderDisplay = New("TextBox", {
 			FontFace         = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
 			Text             = tostring(Config.Default),
@@ -4351,7 +4362,13 @@ ElementsTable.Slider = (function()
 			ThemeTag = { TextColor3 = "Accent", BackgroundColor3 = "Input" },
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, Glass.Radius.Chip) }),
-			valueStroke,
+			New("UIStroke", {
+				Thickness       = 1,
+				Transparency    = 0.32,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Color           = Color3.fromRGB(255, 255, 255),
+				ThemeTag        = { Color = "InElementBorder" },
+			}),
 		})
 
 		-- ── Rail container ────────────────────────────────────
@@ -4384,10 +4401,10 @@ ElementsTable.Slider = (function()
 		local SliderDot = New("Frame", {
 			Size             = UDim2.fromOffset(14, 14),
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 			ZIndex           = 5,
-			Parent           = SliderRail,
+			Parent           = SliderFill,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 			New("UIStroke", {
@@ -4422,20 +4439,32 @@ ElementsTable.Slider = (function()
 			})
 		end
 
-		-- ── Easing ────────────────────────────────────────────
-		local dotTween, fillTween
-
-		-- ── Input bindings ────────────────────────────────────
+		-- The thumb is attached to the fill's right edge. Only the fill moves.
+		local moveTween, dragInput, changed, ended
+		local hovering = false
+		local function PaintTrack()
+			local side = Dragging and 18 or hovering and 16 or 14
+			Animate(SliderDot, { Size = UDim2.fromOffset(side, side) }, 0.13)
+			Animate(RailBg, { Size = UDim2.new(1, 0, 0, Dragging and 7 or hovering and 6 or 5) }, 0.13)
+			local active = Dragging or Typing
+			Creator.OverrideTag(SliderDisplay.UIStroke, { Color = active and "Accent" or "InElementBorder" }, 0.14)
+			Animate(SliderDisplay.UIStroke, { Transparency = active and 0.04 or 0.32 })
+		end
+		SliderTrack.MouseEnter:Connect(function()
+			hovering = true
+			if not Dragging then PaintTrack() end
+		end)
+		SliderTrack.MouseLeave:Connect(function()
+			hovering = false
+			if not Dragging then PaintTrack() end
+		end)
 		AddSignal(SliderDisplay.Focused, function()
 			Typing = true
-			Creator.OverrideTag(valueStroke, { Color = "Accent" })
-			Fade(valueStroke, { Transparency = 0.05 })
+			PaintTrack()
 		end)
-
 		AddSignal(SliderDisplay.FocusLost, function()
 			Typing = false
-			Creator.OverrideTag(valueStroke, { Color = "InElementBorder" })
-			Fade(valueStroke, { Transparency = 0.32 })
+			PaintTrack()
 			local num = tonumber(SliderDisplay.Text)
 			if num then
 				Slider:SetValue(num)
@@ -4444,46 +4473,56 @@ ElementsTable.Slider = (function()
 			end
 		end)
 
-		local function UpdateSliderDrag(Input)
-			if SliderRail.AbsoluteSize.X > 0 then
-				local percent = math.clamp((Input.Position.X - SliderRail.AbsolutePosition.X) / SliderRail.AbsoluteSize.X, 0, 1)
-				Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * percent)
+		local function MoveFill(value, immediate)
+			local span = Slider.Max - Slider.Min
+			local pct = span > 0 and math.clamp((value - Slider.Min) / span, 0, 1) or 0
+			local size = UDim2.fromScale(pct, 1)
+			if moveTween then
+				moveTween:Cancel()
+				moveTween = nil
+			end
+			if immediate then
+				SliderFill.Size = size
+			elseif SliderFill.Size ~= size then
+				moveTween = Animate(SliderFill, { Size = size }, 0.14)
 			end
 		end
-
-		local function BeginSliderDrag(Input)
-			if DragInput or (Input.UserInputType ~= Enum.UserInputType.MouseButton1
-				and Input.UserInputType ~= Enum.UserInputType.Touch) then return end
-			DragInput = Input
-			if dotTween then dotTween:Cancel() end
-			if fillTween then fillTween:Cancel() end
-			Fade(SliderDot, { Size = UDim2.fromOffset(17, 17) }, 0.12)
-			UpdateSliderDrag(Input)
+		local function UpdateDrag(input)
+			local width = SliderRail.AbsoluteSize.X
+			if width <= 0 then return end
+			local pct = math.clamp((input.Position.X - SliderRail.AbsolutePosition.X) / width, 0, 1)
+			Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
 		end
-
-		Creator.AddSignal(SliderDot.InputBegan, BeginSliderDrag)
-		Creator.AddSignal(SliderTrack.InputBegan, BeginSliderDrag)
-
-		local dragEnded = AddSignal(UserInputService.InputEnded, function(Input)
-			if DragInput and (Input == DragInput
-				or (DragInput.UserInputType == Enum.UserInputType.MouseButton1
-					and Input.UserInputType == Enum.UserInputType.MouseButton1)) then
-				DragInput = nil
-				Fade(SliderDot, { Size = UDim2.fromOffset(14, 14) }, 0.16)
+		local function EndDrag(destroying)
+			if not Dragging then return end
+			changed:Disconnect()
+			ended:Disconnect()
+			Dragging, dragInput = false, nil
+			if not destroying and SliderFrame.Frame.Parent and not Library.Unloaded then
+				PaintTrack()
+				MoveFill(Slider.Value, false)
 			end
-		end)
-
-		local dragChanged = AddSignal(UserInputService.InputChanged, function(Input)
-			if DragInput and (Input == DragInput
-				or (DragInput.UserInputType == Enum.UserInputType.MouseButton1
-					and Input.UserInputType == Enum.UserInputType.MouseMovement)) then
-				UpdateSliderDrag(Input)
-			end
-		end)
-		SliderFrame.Frame.Destroying:Once(function()
-			dragEnded:Disconnect()
-			dragChanged:Disconnect()
-		end)
+		end
+		local function BeginSliderDrag(input)
+			local mouse = input.UserInputType == Enum.UserInputType.MouseButton1
+			if Dragging or not (mouse or input.UserInputType == Enum.UserInputType.Touch) then return end
+			Dragging, dragInput = true, input
+			PaintTrack()
+			changed = UserInputService.InputChanged:Connect(function(event)
+				if (mouse and event.UserInputType == Enum.UserInputType.MouseMovement) or (not mouse and event == dragInput) then
+					UpdateDrag(event)
+				end
+			end)
+			ended = UserInputService.InputEnded:Connect(function(event)
+				if (mouse and event.UserInputType == Enum.UserInputType.MouseButton1) or event == dragInput then
+					EndDrag()
+				end
+			end)
+			UpdateDrag(input)
+		end
+		SliderFrame.Frame.Destroying:Once(function() EndDrag(true) end)
+		SliderDot.InputBegan:Connect(BeginSliderDrag)
+		SliderTrack.InputBegan:Connect(BeginSliderDrag)
 
 		-- ── Public API ────────────────────────────────────────
 		function Slider:OnChanged(Func)
@@ -4498,23 +4537,12 @@ ElementsTable.Slider = (function()
 				Value = self.Value
 			end
 
+			local raw = math.clamp(tonumber(Value) or Slider.Min, Slider.Min, Slider.Max)
 			local previous = self.Value
-			self.Value = Library:Round(
-				math.clamp(tonumber(Value) or Slider.Min, Slider.Min, Slider.Max),
-				Slider.Rounding
-			) or 0
-
-			local span = Slider.Max - Slider.Min
-			local pct = span > 0 and ((self.Value - Slider.Min) / span) or 0
-
-			local position = UDim2.fromScale(pct, 0.5)
-			local size = UDim2.fromScale(pct, 1)
-			if DragInput or previous == nil then
-				SliderDot.Position = position
-				SliderFill.Size = size
-			elseif previous ~= self.Value then
-				dotTween = Fade(SliderDot, { Position = position }, 0.13)
-				fillTween = Fade(SliderFill, { Size = size }, 0.13)
+			self.Value = Library:Round(raw, Slider.Rounding) or 0
+			-- Follow the pointer continuously, then settle on the rounded tick on release.
+			if Dragging or previous ~= self.Value then
+				MoveFill(Dragging and raw or self.Value, Dragging or previous == nil)
 			end
 
 			if not Typing then
@@ -4628,6 +4656,18 @@ ElementsTable.Keybind = (function()
 			KeybindFrame:SetRightMargin(KeybindDisplayFrame.AbsoluteSize.X + 24)
 		end)
 
+		local function PaintKey()
+			local active = Picking or (Keybind.Mode == "Toggle" and Keybind.Toggled)
+			Creator.OverrideTag(KeybindStroke, { Color = active and "Accent" or "InElementBorder" }, 0.14)
+			Creator.OverrideTag(KeybindDisplayFrame, { BackgroundColor3 = active and "InputFocused" or "Keybind" }, 0.14)
+			Animate(KeybindStroke, { Transparency = active and 0.05 or 0.30, Thickness = Picking and 1.8 or 1.25 })
+		end
+		BindState(KeybindDisplayFrame, function(active, down, duration)
+			Animate(KeybindDisplayLabel, {
+				Position = UDim2.new(0, 0, 0.5, down and 2 or active and -1 or 0),
+			}, duration)
+		end)
+
 		function Keybind:GetState()
 			if UserInputService:GetFocusedTextBox() and Keybind.Mode ~= "Always" then
 				return false
@@ -4662,9 +4702,13 @@ ElementsTable.Keybind = (function()
 			Key = Key or Keybind.Value
 			Mode = Mode or Keybind.Mode
 
-			KeybindDisplayLabel.Text = tostring(Key)
+			if KeybindDisplayLabel.Text ~= tostring(Key) then
+				KeybindDisplayLabel.Text = tostring(Key)
+				RevealText(KeybindDisplayLabel)
+			end
 			Keybind.Value = Key
 			Keybind.Mode = Mode
+			PaintKey()
 		end
 
 		function Keybind:GetValue()
@@ -4681,6 +4725,8 @@ ElementsTable.Keybind = (function()
 		end
 
 		function Keybind:DoClick()
+			PaintKey()
+			RevealText(KeybindDisplayLabel)
 			Library:SafeCallback(Keybind.Callback, Keybind.Toggled)
 			Library:SafeCallback(Keybind.Clicked, Keybind.Toggled)
 		end
@@ -4699,9 +4745,8 @@ ElementsTable.Keybind = (function()
 				Picking = true
 				Library.IsPickingKeybind = true
 				KeybindDisplayLabel.Text = "..."
-				Creator.OverrideTag(KeybindDisplayLabel, { TextColor3 = "Accent" })
-				Creator.OverrideTag(KeybindStroke, { Color = "Accent" })
-				Fade(KeybindStroke, { Transparency = 0.05, Thickness = 1.6 }, 0.14)
+				PaintKey()
+				RevealText(KeybindDisplayLabel)
 
 				task.wait()
 
@@ -4742,11 +4787,7 @@ ElementsTable.Keybind = (function()
 							Picking = false
 							Library.IsPickingKeybind = false
 
-							KeybindDisplayLabel.Text = Key
-							Keybind.Value = Key
-							Creator.OverrideTag(KeybindDisplayLabel, { TextColor3 = "Accent" })
-							Creator.OverrideTag(KeybindStroke, { Color = "InElementBorder" })
-							Fade(KeybindStroke, { Transparency = 0.30, Thickness = 1 }, 0.19)
+							Keybind:SetValue(Key)
 
 							Library:SafeCallback(Keybind.ChangedCallback, BindInput.KeyCode or BindInput.UserInputType)
 							Library:SafeCallback(Keybind.Changed, BindInput.KeyCode or BindInput.UserInputType)
@@ -4822,6 +4863,7 @@ ElementsTable.Colorpicker = (function()
 		local DisplayFrameColor = New("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Colorpicker.Value,
+			BackgroundTransparency = Colorpicker.Transparency,
 		}, {
 			New("UICorner", {
 				CornerRadius = UDim.new(0, Glass.Radius.Control),
@@ -4853,7 +4895,14 @@ ElementsTable.Colorpicker = (function()
 			}),
 		})
 
+		ColorpickerFrame.OnState = function(active, down, duration)
+			local width = down and 39 or active and 45 or 42
+			Animate(DisplayFrame, { Size = UDim2.fromOffset(width, down and 22 or 24) }, duration)
+			Animate(DisplayFrame.UIStroke, { Transparency = active and 0 or 0.22 }, duration)
+		end
+
 		local function CreateColorDialog()
+			if Library.DialogOpen then return end
 			local Dialog = Components.Dialog:Create()
 			Dialog.Title.Text = Colorpicker.Title
 			Dialog.Root.Size = UDim2.fromOffset(450, 345)
@@ -4891,8 +4940,8 @@ ElementsTable.Colorpicker = (function()
 				})
 			end
 
-			local function GetRGB()
-				local Value = Color3.fromHSV(Hue, Sat, Vib)
+			local function GetRGB(color)
+				local Value = color or Color3.fromHSV(Hue, Sat, Vib)
 				return { R = math.floor(Value.r * 255), G = math.floor(Value.g * 255), B = math.floor(Value.b * 255) }
 			end
 
@@ -5131,22 +5180,23 @@ ElementsTable.Colorpicker = (function()
 				SatVibMap.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
 				HueDrag.Position = UDim2.new(0, -1, Hue, -6)
 				SatCursor.Position = UDim2.new(Sat, 0, 1 - Vib, 0)
-				DialogDisplayFrame.BackgroundColor3 = Color3.fromHSV(Hue, Sat, Vib)
-
-				HexInput.Input.Text = "#" .. Color3.fromHSV(Hue, Sat, Vib):ToHex()
-				RedInput.Input.Text = GetRGB()["R"]
-				GreenInput.Input.Text = GetRGB()["G"]
-				BlueInput.Input.Text = GetRGB()["B"]
+				local color = Color3.fromHSV(Hue, Sat, Vib)
+				local rgb = GetRGB(color)
+				DialogDisplayFrame.BackgroundColor3 = color
+				HexInput.Input.Text = "#" .. color:ToHex()
+				RedInput.Input.Text = rgb.R
+				GreenInput.Input.Text = rgb.G
+				BlueInput.Input.Text = rgb.B
 
 				if Config.Transparency then
-					TransparencyColor.BackgroundColor3 = Color3.fromHSV(Hue, Sat, Vib)
+					TransparencyColor.BackgroundColor3 = color
 					DialogDisplayFrame.BackgroundTransparency = Transparency
 					TransparencyDrag.Position = UDim2.new(0, -1, 1 - Transparency, -6)
 					AlphaInput.Input.Text = Library:Round((1 - Transparency) * 100, 0) .. "%"
 				end
 			end
 
-			Creator.AddSignal(HexInput.Input.FocusLost, function(Enter)
+			HexInput.Input.FocusLost:Connect(function(Enter)
 				if Enter then
 					local Success, Result = pcall(Color3.fromHex, HexInput.Input.Text)
 					if Success and typeof(Result) == "Color3" then
@@ -5156,7 +5206,7 @@ ElementsTable.Colorpicker = (function()
 				Display()
 			end)
 
-			Creator.AddSignal(RedInput.Input.FocusLost, function(Enter)
+			RedInput.Input.FocusLost:Connect(function(Enter)
 				if Enter then
 					local CurrentColor = GetRGB()
 					local val = tonumber(RedInput.Input.Text)
@@ -5167,7 +5217,7 @@ ElementsTable.Colorpicker = (function()
 				Display()
 			end)
 
-			Creator.AddSignal(GreenInput.Input.FocusLost, function(Enter)
+			GreenInput.Input.FocusLost:Connect(function(Enter)
 				if Enter then
 					local CurrentColor = GetRGB()
 					local val = tonumber(GreenInput.Input.Text)
@@ -5178,7 +5228,7 @@ ElementsTable.Colorpicker = (function()
 				Display()
 			end)
 
-			Creator.AddSignal(BlueInput.Input.FocusLost, function(Enter)
+			BlueInput.Input.FocusLost:Connect(function(Enter)
 				if Enter then
 					local CurrentColor = GetRGB()
 					local val = tonumber(BlueInput.Input.Text)
@@ -5190,7 +5240,7 @@ ElementsTable.Colorpicker = (function()
 			end)
 
 			if Config.Transparency then
-				Creator.AddSignal(AlphaInput.Input.FocusLost, function(Enter)
+				AlphaInput.Input.FocusLost:Connect(function(Enter)
 					if Enter then
 						local Cleaned = tostring(AlphaInput.Input.Text or ""):gsub("%%", "")
 						local Value = tonumber(Cleaned)
@@ -5202,44 +5252,31 @@ ElementsTable.Colorpicker = (function()
 				end)
 			end
 
-			local function HandleDrag(TriggerInput, UpdateFunc)
-				local isTouch = TriggerInput.UserInputType == Enum.UserInputType.Touch
-				local isMouse = TriggerInput.UserInputType == Enum.UserInputType.MouseButton1
-				if not (isTouch or isMouse) then return end
-
-				local dragging = true
-				local connEnded, connChanged
-
-				local function GetPos(input)
-					if input and input.Position then
-						return Vector2.new(input.Position.X, input.Position.Y)
-					end
-					return Vector2.new(Mouse.X, Mouse.Y)
-				end
-
-				connEnded = Creator.AddSignal(UserInputService.InputEnded, function(input)
-					if (isTouch and input.UserInputType == Enum.UserInputType.Touch)
-						or (isMouse and input.UserInputType == Enum.UserInputType.MouseButton1)
-					then
-						dragging = false
-						if connEnded then connEnded:Disconnect() connEnded = nil end
-						if connChanged then connChanged:Disconnect() connChanged = nil end
+			local dragEnded, dragChanged
+			local function StopDrag()
+				if dragEnded then dragEnded:Disconnect() end
+				if dragChanged then dragChanged:Disconnect() end
+				dragEnded, dragChanged = nil, nil
+			end
+			Dialog.Root.Destroying:Once(StopDrag)
+			local function HandleDrag(input, update)
+				local mouse = input.UserInputType == Enum.UserInputType.MouseButton1
+				if not (mouse or input.UserInputType == Enum.UserInputType.Touch) then return end
+				StopDrag()
+				dragEnded = UserInputService.InputEnded:Connect(function(event)
+					if (mouse and event.UserInputType == Enum.UserInputType.MouseButton1) or event == input then
+						StopDrag()
 					end
 				end)
-
-				connChanged = Creator.AddSignal(UserInputService.InputChanged, function(input)
-					if dragging and (
-						(isTouch and input.UserInputType == Enum.UserInputType.Touch)
-						or (isMouse and input.UserInputType == Enum.UserInputType.MouseMovement)
-					) then
-						UpdateFunc(GetPos(input))
+				dragChanged = UserInputService.InputChanged:Connect(function(event)
+					if (mouse and event.UserInputType == Enum.UserInputType.MouseMovement) or (not mouse and event == input) then
+						update(event.Position)
 					end
 				end)
-
-				UpdateFunc(GetPos(TriggerInput))
+				update(input.Position)
 			end
 
-			Creator.AddSignal(SatVibMap.InputBegan, function(Input)
+			SatVibMap.InputBegan:Connect(function(Input)
 				HandleDrag(Input, function(pos)
 					local MinX = SatVibMap.AbsolutePosition.X
 					local MaxX = MinX + SatVibMap.AbsoluteSize.X
@@ -5255,7 +5292,7 @@ ElementsTable.Colorpicker = (function()
 				end)
 			end)
 
-			Creator.AddSignal(HueSlider.InputBegan, function(Input)
+			HueSlider.InputBegan:Connect(function(Input)
 				HandleDrag(Input, function(pos)
 					local MinY = HueSlider.AbsolutePosition.Y
 					local MaxY = MinY + HueSlider.AbsoluteSize.Y
@@ -5267,7 +5304,7 @@ ElementsTable.Colorpicker = (function()
 			end)
 
 			if Config.Transparency then
-				Creator.AddSignal(TransparencySlider.InputBegan, function(Input)
+				TransparencySlider.InputBegan:Connect(function(Input)
 					HandleDrag(Input, function(pos)
 						local MinY = TransparencySlider.AbsolutePosition.Y
 						local MaxY = MinY + TransparencySlider.AbsoluteSize.Y
@@ -5288,18 +5325,12 @@ ElementsTable.Colorpicker = (function()
 			Dialog:Open()
 		end
 
-		local displayed
+		local swatchColor, swatchAlpha = Colorpicker.Value, Colorpicker.Transparency
 		function Colorpicker:Display()
 			Colorpicker.Value = Color3.fromHSV(Colorpicker.Hue, Colorpicker.Sat, Colorpicker.Vib)
-
-			if displayed then
-				Fade(DisplayFrameColor, {
-					BackgroundColor3 = Colorpicker.Value, BackgroundTransparency = Colorpicker.Transparency,
-				}, 0.20)
-			else
-				DisplayFrameColor.BackgroundColor3 = Colorpicker.Value
-				DisplayFrameColor.BackgroundTransparency = Colorpicker.Transparency
-				displayed = true
+			if Colorpicker.Value ~= swatchColor or Colorpicker.Transparency ~= swatchAlpha then
+				swatchColor, swatchAlpha = Colorpicker.Value, Colorpicker.Transparency
+				Animate(DisplayFrameColor, { BackgroundColor3 = swatchColor, BackgroundTransparency = swatchAlpha }, 0.18)
 			end
 
 			Library:SafeCallback(Colorpicker.Callback, Colorpicker.Value)
@@ -5333,7 +5364,6 @@ ElementsTable.Colorpicker = (function()
 		Creator.AddSignal(ColorpickerFrame.Frame.MouseButton1Click, function()
 			CreateColorDialog()
 		end)
-		Glass.Press(ColorpickerFrame.Frame, DisplayFrame, 0.90)
 
 		Colorpicker:Display()
 
@@ -6891,20 +6921,11 @@ function Library:CreateWindow(Config)
 	MainIconCorner.CornerRadius = UDim.new(0, 12)
 	MainIconCorner.Parent = MainIcon
 
-	-- Lightweight icon scale animation on hover
-	AddSignal(Main.MouseEnter, function()
-		TweenService:Create(MainStroke, TweenInfo.new(0.2), { Transparency = 0.04 }):Play()
-		TweenService:Create(MainIcon, TweenInfo.new(0.2), { Size = UDim2.fromScale(0.88, 0.88) }):Play()
-	end)
-	AddSignal(Main.MouseLeave, function()
-		TweenService:Create(MainStroke, TweenInfo.new(0.25), { Transparency = 0.20 }):Play()
-		TweenService:Create(MainIcon, TweenInfo.new(0.25), { Size = UDim2.fromScale(0.82, 0.82) }):Play()
-	end)
-	AddSignal(Main.MouseButton1Down, function()
-		TweenService:Create(MainIcon, TweenInfo.new(0.1), { Size = UDim2.fromScale(0.74, 0.74) }):Play()
-	end)
-	AddSignal(Main.MouseButton1Up, function()
-		TweenService:Create(MainIcon, TweenInfo.new(0.15), { Size = UDim2.fromScale(0.82, 0.82) }):Play()
+	Main.AutoButtonColor = false
+	BindState(Main, function(active, down, duration)
+		local scale = down and 0.74 or active and 0.88 or 0.82
+		Animate(MainStroke, { Transparency = active and 0.04 or 0.20 }, duration)
+		Animate(MainIcon, { Size = UDim2.fromScale(scale, scale) }, duration)
 	end)
 
 	-- dang ky vao Creator.Registry de tu doi mau khi Library:SetTheme()
@@ -6913,14 +6934,16 @@ function Library:CreateWindow(Config)
 
 	local MinimizerDragMoved = false
 	local function MakeDraggable(topbarobject, object)
-		local PressInput = nil
+		local Dragging = false
+		local DragInput = nil
 		local DragStart = nil
 		local StartPosition = nil
 
 		local function Update(input)
 			local Delta = input.Position - DragStart
-			if not MinimizerDragMoved and Delta.Magnitude <= 6 then return end
-			MinimizerDragMoved = true
+			if Delta.Magnitude > 6 then
+				MinimizerDragMoved = true
+			end
 			local pos = UDim2.new(
 				StartPosition.X.Scale,
 				StartPosition.X.Offset + Delta.X,
@@ -6931,36 +6954,39 @@ function Library:CreateWindow(Config)
 		end
 
 		AddSignal(topbarobject.InputBegan, function(input)
-			if not PressInput and (input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch) then
-				PressInput = input
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				Dragging = true
 				MinimizerDragMoved = false
 				DragStart = input.Position
 				StartPosition = object.Position
 			end
 		end)
 
+		AddSignal(topbarobject.InputChanged, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+				DragInput = input
+			end
+		end)
+
 		AddSignal(UserInputService.InputChanged, function(input)
-			if PressInput and (input == PressInput
-				or (PressInput.UserInputType == Enum.UserInputType.MouseButton1
-					and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			if input == DragInput and Dragging then
 				Update(input)
 			end
 		end)
 
 		AddSignal(UserInputService.InputEnded, function(input)
-			if PressInput and (input == PressInput
-				or (PressInput.UserInputType == Enum.UserInputType.MouseButton1
-					and input.UserInputType == Enum.UserInputType.MouseButton1)) then
-				PressInput = nil
+			if Dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+				Dragging = false
 			end
 		end)
 	end
 	MakeDraggable(Main, Main)
 
-	AddSignal(Main.Activated, function(input)
-		if MinimizerDragMoved and (input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch) then return end
+	AddSignal(Main.MouseButton1Click, function()
+		if MinimizerDragMoved then
+			MinimizerDragMoved = false
+			return
+		end
 		Window:Minimize()
 	end)
 
@@ -6998,7 +7024,7 @@ end
 
 function Library:Destroy()
 	if Library.Window then
-		if Library.ActiveDropdown then Library.ActiveDropdown:Close() end
+		if Library.ActiveDropdown then Library.ActiveDropdown:Close(true) end
 		Library.Unloaded = true
 		Creator.Disconnect()
 		-- Icon thu nho o ScreenGui rieng (xem chu thich o Library.MinimizerGUI)
