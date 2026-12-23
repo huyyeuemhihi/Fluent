@@ -3297,13 +3297,22 @@ ElementsTable.Dropdown = (function()
 		ResizeTrigger()
 
 		local overTrigger, pressing = false, false
-		local function ShowTriggerState()
+		local triggerFade
+		local function ShowTriggerState(closing)
 			local open = Dropdown.Opened
 			local duration = pressing and 0.09 or 0.16
-			Creator.OverrideTag(TriggerBorder, { Color = open and "Accent" or "DropdownBorder" }, duration)
+			local borderAlpha = open and 0.08 or overTrigger and 0.24 or 0.48
+			if triggerFade then triggerFade:Cancel() end
+			if closing then
+				Creator.OverrideTag(TriggerBorder, { Color = "DropdownBorder" })
+				TriggerBorder.Transparency = borderAlpha
+				triggerFade = nil
+			else
+				Creator.OverrideTag(TriggerBorder, { Color = open and "Accent" or "DropdownBorder" }, duration)
+				triggerFade = Animate(TriggerBorder, { Transparency = borderAlpha }, duration)
+			end
 			Creator.OverrideTag(DropdownIco, { ImageColor3 = (open or overTrigger) and "Accent" or "SubText" }, duration)
 			Creator.OverrideTag(DropdownInner, { BackgroundColor3 = open and "InputFocused" or "DropdownFrame" }, duration)
-			Animate(TriggerBorder, { Transparency = open and 0.08 or overTrigger and 0.24 or 0.48 }, duration)
 			local side = pressing and 11 or 14
 			Animate(DropdownIco, { Size = UDim2.fromOffset(side, side) }, duration)
 		end
@@ -3474,20 +3483,20 @@ ElementsTable.Dropdown = (function()
 			}),
 		})
 
-		local DropdownHolderFrame = New("CanvasGroup", {
-		    GroupTransparency = 1,
-		    Size             = UDim2.fromScale(1, 1),
-		    BackgroundTransparency = 0,
-		    ClipsDescendants = true,
-		    ZIndex           = 2,
-		    ThemeTag         = { BackgroundColor3 = "DropdownHolder" },
+		-- Keep text at native resolution. Animate only the clipping rectangle,
+		-- leaving the menu, scrolling viewport and hit targets at full size.
+		local popupBorder = Glass.Rim({ Transparency = 0.06, Tag = "DropdownBorder" })
+		local DropdownHolderFrame = New("Frame", {
+			Name = "Menu",
+			BackgroundTransparency = 0,
+			ClipsDescendants = true,
+			ZIndex = 2,
+			ThemeTag = { BackgroundColor3 = "DropdownHolder" },
 		}, {
-		    New("UICorner", {
-		        CornerRadius = UDim.new(0, Glass.Radius.Card),
-		    }),
-		    Glass.Rim({ Transparency = 0.06, Tag = "DropdownBorder" }),
-		    SearchBase,
-		    DropdownScrollFrame,
+			Corner(Glass.Radius.Card),
+			popupBorder,
+			SearchBase,
+			DropdownScrollFrame,
 		})
 
 		if ClearButton then
@@ -3497,16 +3506,21 @@ ElementsTable.Dropdown = (function()
 		end
 
 
+		-- Two pixels of breathing room on each edge keep the stroke unclipped.
+		local hiddenSize = UDim2.new(1, 4, 0, 0)
+		local shownSize = UDim2.new(1, 4, 1, 4)
+		local reveal = New("Frame", {
+			Name = "Reveal", BackgroundTransparency = 1,
+			ClipsDescendants = true, Size = hiddenSize,
+		}, { DropdownHolderFrame })
 		local DropdownHolderCanvas = New("Frame", {
-		    BackgroundTransparency = 1,
-		    Name             = "DropdownPopup",
-		    ZIndex           = 30,
-		    Size             = UDim2.fromOffset(208, 52),
-		    Parent           = Library.GUI,
-		    Visible          = false,
-		}, {
-			DropdownHolderFrame,
-		})
+			BackgroundTransparency = 1,
+			Name = "DropdownPopup",
+			ZIndex = 30,
+			Size = UDim2.fromOffset(208, 52),
+			Parent = Library.GUI,
+			Visible = false,
+		}, { reveal })
 
 		local EmptyLabel = New("TextLabel", {
 			Name = "EmptyState",
@@ -3563,7 +3577,6 @@ ElementsTable.Dropdown = (function()
 			if matches then return nextMatch <= #matches end
 			return Dropdown.LoadedItems < #Dropdown.Values
 		end
-		local slideOffset = -8
 		local measuredValues, measuredCount
 		local function LayoutPopup()
 			local screen = Library.GUI.AbsoluteSize
@@ -3578,12 +3591,19 @@ ElementsTable.Dropdown = (function()
 			local below = math.max(0, screen.Y - 8 - (origin.Y + trigger.Y + 5))
 			local above = math.max(0, origin.Y - 13)
 			local upwards = below < wanted and above > below
-			slideOffset = upwards and 8 or -8
 			local height = math.min(wanted, math.max(1, screen.Y - 16), math.max(top + rowHeight + 10, upwards and above or below))
 			local x = math.clamp(origin.X + trigger.X - width, 8, math.max(8, screen.X - width - 8))
 			local y = upwards and origin.Y - height - 5 or origin.Y + trigger.Y + 5
-			DropdownHolderCanvas.Size = UDim2.fromOffset(width, height)
-			DropdownHolderCanvas.Position = UDim2.fromOffset(x, math.clamp(y, 8, math.max(8, screen.Y - height - 8)))
+			local size = UDim2.fromOffset(math.round(width), math.round(height))
+			DropdownHolderCanvas.Size = size
+			DropdownHolderCanvas.Position = UDim2.fromOffset(math.round(x), math.round(math.clamp(y, 8, math.max(8, screen.Y - height - 8))))
+			local edge = upwards and 1 or 0
+			local anchor = Vector2.new(0, edge)
+			reveal.AnchorPoint = anchor
+			reveal.Position = UDim2.new(0, -2, edge, upwards and 2 or -2)
+			DropdownHolderFrame.AnchorPoint = anchor
+			DropdownHolderFrame.Position = UDim2.new(0, 2, edge, upwards and -2 or 2)
+			DropdownHolderFrame.Size = size
 			DropdownScrollFrame.Position = UDim2.fromOffset(6, top)
 			DropdownScrollFrame.Size = UDim2.new(1, -12, 1, -top - 6)
 			EmptyLabel.Position = UDim2.fromOffset(6, top)
@@ -3678,7 +3698,7 @@ ElementsTable.Dropdown = (function()
 		end)
 
 		local ScrollFrame, scrollWasEnabled
-		local viewportChanged, outsideInput
+		local viewportChanged, outsideInput, revealTween
 		local function ResetSearch()
 			if DropdownSearch.Text ~= "" then DropdownSearch.Text = "" end
 		end
@@ -3712,15 +3732,12 @@ ElementsTable.Dropdown = (function()
 			end
 			LayoutPopup()
 
-			-- Keep the scroll viewport full-size throughout the slide. Reversing
-			-- mid-close starts at the currently rendered position and opacity.
-			if not DropdownHolderCanvas.Visible then
-				DropdownHolderFrame.Position = UDim2.fromOffset(0, slideOffset)
-				DropdownHolderFrame.GroupTransparency = 1
-			end
+			if revealTween then revealTween:Cancel() end
+			if not DropdownHolderCanvas.Visible then reveal.Size = hiddenSize end
+			popupBorder.Enabled = true
 			DropdownHolderCanvas.Visible = true
 			DropdownHolderCanvas.Interactable = true
-			Animate(DropdownHolderFrame, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, 0.19)
+			revealTween = Animate(reveal, { Size = shownSize }, 0.17)
 			Animate(DropdownIco, { Rotation = 180 }, 0.2)
 			ShowTriggerState()
 		end
@@ -3728,21 +3745,23 @@ ElementsTable.Dropdown = (function()
 		function Dropdown:Close(immediate)
 			if not Dropdown.Opened then return end
 			Dropdown.Opened = false
+			-- Drop both highlights immediately, even when closing mid-open.
+			popupBorder.Enabled = false
+			ShowTriggerState(true)
+			if revealTween then revealTween:Cancel() end
 			if Library.ActiveDropdown == Dropdown then Library.ActiveDropdown = nil end
 			viewportChanged:Disconnect()
 			outsideInput:Disconnect()
 			if ScrollFrame then ScrollFrame.ScrollingEnabled = scrollWasEnabled end
 			DropdownSearch:ReleaseFocus(false)
 			DropdownHolderCanvas.Interactable = false
-			Animate(DropdownIco, { Rotation = 0 }, 0.17)
-			ShowTriggerState()
+			Animate(DropdownIco, { Rotation = 0 }, 0.12)
 			Dropdown:Display()
-			if immediate or not DropdownHolderCanvas.Visible then
+			if immediate or not DropdownHolderCanvas.Visible or reveal.AbsoluteSize.Y <= 1 then
+				reveal.Size = hiddenSize
 				FinishClose()
 			else
-				Animate(DropdownHolderFrame, {
-					Position = UDim2.fromOffset(0, slideOffset), GroupTransparency = 1,
-				}, 0.13, FinishClose)
+				revealTween = Animate(reveal, { Size = hiddenSize }, 0.08, FinishClose)
 			end
 		end
 
@@ -3779,7 +3798,6 @@ ElementsTable.Dropdown = (function()
 
 			if DropdownDisplay.Text ~= Str then
 				DropdownDisplay.Text = Str
-				if measuredValues then RevealText(DropdownDisplay) end
 			end
 			DropdownDisplay.PlaceholderText = "Select..."
 		end
