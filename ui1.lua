@@ -3514,9 +3514,9 @@ ElementsTable.Dropdown = (function()
 		end
 
 
-		local popupLayer = New("CanvasGroup", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-			BorderSizePixel = 0, GroupTransparency = 1,
+		local popupClip = New("Frame", {
+			Size = UDim2.fromScale(1, 0), BackgroundTransparency = 1,
+			ClipsDescendants = true,
 		}, { DropdownHolderFrame })
 		local DropdownHolderCanvas = New("Frame", {
 		    BackgroundTransparency = 1,
@@ -3525,7 +3525,7 @@ ElementsTable.Dropdown = (function()
 		    Size             = UDim2.fromOffset(208, 52),
 		    Parent           = Library.GUI,
 		    Visible          = false,
-		}, { popupLayer })
+		}, { popupClip })
 
 		local EmptyLabel = New("TextLabel", {
 			Name = "EmptyState",
@@ -3577,12 +3577,10 @@ ElementsTable.Dropdown = (function()
 		end
 
 		local preferredWidth, matchCount
-		local opensUpward = false
 		local movePopup = Glass.Motion(DropdownHolderCanvas, 0, function(reveal)
-			local hidden = 1 - reveal
-			popupRim.Transparency = 1 - 0.94 * reveal
-			popupLayer.GroupTransparency = hidden
-			popupLayer.Position = UDim2.fromOffset(0, (opensUpward and 5 or -5) * hidden)
+			popupClip.ClipsDescendants = reveal < 1
+			popupClip.Size = UDim2.fromScale(1, reveal)
+			popupRim.Transparency = 1 - 0.94 * reveal ^ 3
 		end)
 		local function LayoutPopup()
 			local screen = Library.GUI.AbsoluteSize
@@ -3596,12 +3594,20 @@ ElementsTable.Dropdown = (function()
 			local wanted = top + rows * rowHeight + (rows - 1) * rowGap + 10
 			local below = math.max(0, screen.Y - 8 - (origin.Y + trigger.Y + 5))
 			local above = math.max(0, origin.Y - 13)
-			opensUpward = below < wanted and above > below
+			local opensUpward = below < wanted and above > below
 			local height = math.min(wanted, math.max(1, screen.Y - 16), math.max(top + rowHeight + 10, opensUpward and above or below))
 			local x = math.clamp(origin.X + trigger.X - width, 8, math.max(8, screen.X - width - 8))
 			local y = opensUpward and origin.Y - height - 5 or origin.Y + trigger.Y + 5
 			DropdownHolderCanvas.Size = UDim2.fromOffset(width, height)
 			DropdownHolderCanvas.Position = UDim2.fromOffset(x, math.clamp(y, 8, math.max(8, screen.Y - height - 8)))
+			local edge = opensUpward and 1 or 0
+			local anchor = Vector2.new(0, edge)
+			local position = UDim2.fromScale(0, edge)
+			popupClip.AnchorPoint = anchor
+			popupClip.Position = position
+			DropdownHolderFrame.AnchorPoint = anchor
+			DropdownHolderFrame.Position = position
+			DropdownHolderFrame.Size = UDim2.new(1, 0, 0, height)
 			DropdownScrollFrame.Position = UDim2.fromOffset(6, top)
 			DropdownScrollFrame.Size = UDim2.new(1, -12, 1, -top - 6)
 			EmptyLabel.Position = UDim2.fromOffset(6, top)
@@ -3666,7 +3672,7 @@ ElementsTable.Dropdown = (function()
 			if input.KeyCode == Enum.KeyCode.Escape then
 				Dropdown:Close()
 			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				if not Contains(DropdownInner, input.Position) and not Contains(DropdownHolderCanvas, input.Position) then
+				if not Contains(DropdownInner, input.Position) and not Contains(popupClip, input.Position) then
 					Dropdown:Close()
 				end
 			end
@@ -3706,10 +3712,10 @@ ElementsTable.Dropdown = (function()
 			end
 
 			LayoutPopup()
-			if not wasVisible then movePopup(0, 0) end
+			if not wasVisible then movePopup(0.84, 0) end
 			DropdownHolderCanvas.Interactable = true
 			DropdownHolderCanvas.Visible = true
-			movePopup(1, 0.15)
+			movePopup(1, 0.12)
 			Fade(DropdownIco, { Rotation = 180 }, 0.15)
 			ShowTriggerState(triggerHovered)
 		end
